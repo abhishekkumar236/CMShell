@@ -8,7 +8,7 @@ A small terminal text editor that uses the shortcuts you already know from VS Co
 [![Go version](https://img.shields.io/github/go-mod/go-version/abhishekkumar236/CMShell)](go.mod)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-![cmshell editing main.go with the file explorer open and "version" highlighted by Find](assets/screenshot.png)
+![cmshell demo: opening a folder, editing Go with smart indentation, saving, finding text, searching the whole folder from the command palette and opening files from the explorer](assets/demo.gif)
 
 </div>
 
@@ -45,6 +45,35 @@ wanted to learn an editor just to edit a file.
 - Warns you before it overwrites a file another program changed, and before you quit with unsaved work.
 
 ![The command palette filtered to "save", showing Save, Save As and Save All with their shortcuts](assets/command-palette.png)
+
+## How it compares
+
+[micro](https://github.com/micro-editor/micro) is the closest editor to cmshell: also written in Go, also without
+modes, and also using Ctrl+S, Ctrl+C and Ctrl+Z. It is mature and does a lot more than cmshell today. The difference
+is what you get out of the box.
+
+| | cmshell | micro |
+| --- | --- | --- |
+| Shortcuts | VS Code's, including `Ctrl+G` go to line, `Ctrl+PgDn` next tab, `Ctrl+Shift+F` search the folder, `F1` command palette | Common ones plus its own: `Ctrl+L` go to line, `Alt+.` next tab, `Ctrl+N` next match, `Ctrl+E` command prompt |
+| File explorer | Built in (`Ctrl+B`) | Needs a plugin |
+| Search every file in a folder | Built in (`Ctrl+Shift+F`) | No |
+| Finding a command | A palette that lists every command and its shortcut | A prompt where you type the command name |
+| Tabs | Yes | Yes |
+| Split panes | No | Yes |
+| Mouse | No | Yes |
+| Multiple cursors | No | Yes |
+| Plugins | No (custom keys and settings only) | Yes, in Lua |
+| Syntax colours | Hundreds of languages ([Chroma](https://github.com/alecthomas/chroma)) | Over 130 languages |
+
+If you want splits, mouse support or plugins, micro is the better choice today. If you live in VS Code and want the
+same keys, a file explorer and folder search in your terminal without setting anything up, try cmshell.
+
+Microsoft's [Edit](https://github.com/microsoft/edit) also uses VS Code-like keys. It is modelled on the old MS-DOS
+Editor and aims at people who rarely use a terminal.
+
+The micro column comes from micro's own [README](https://github.com/micro-editor/micro#features),
+[default keys](https://github.com/micro-editor/micro/blob/master/runtime/help/defaultkeys.md) and
+[command list](https://github.com/micro-editor/micro/blob/master/runtime/help/commands.md) (version 2.0.15).
 
 ## Install
 
