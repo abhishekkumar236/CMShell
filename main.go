@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"os"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/abhishekkumar236/cmshell/internal/terminal"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 func main() {
@@ -21,7 +21,8 @@ func main() {
 		os.Exit(1)
 	}
 
-	p := tea.NewProgram(model, tea.WithAltScreen())
+	// The full-window screen is now set in View (v.AltScreen), not here.
+	p := tea.NewProgram(model)
 	if _, err := p.Run(); err != nil {
 		fmt.Fprintln(os.Stderr, "Error:", err)
 		os.Exit(1)
