@@ -1,74 +1,127 @@
+<div align="center">
+
 # cmshell
 
-**Edit files in your terminal. Without the Vim learning curve.**
+A small terminal text editor that uses the shortcuts you already know from VS Code.
 
-cmshell is a lightweight, fast, and beginner-friendly terminal text editor built for developers who want to edit files quickly without getting caught up in learning complex editor commands.
+[![CI](https://github.com/abhishekkumar236/CMShell/actions/workflows/ci.yml/badge.svg)](https://github.com/abhishekkumar236/CMShell/actions/workflows/ci.yml)
+[![Go version](https://img.shields.io/github/go-mod/go-version/abhishekkumar236/CMShell)](go.mod)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-## The Problem
+![cmshell editing main.go with the file explorer open and "version" highlighted by Find](assets/screenshot.png)
 
-You are working in your terminal. You need to make a quick change to a configuration file, fix a line of code, or update a script.
+</div>
 
-You open `vim` and suddenly you're thinking about modes, commands, key combinations, and how to save and exit.
+## Why I built it
 
-You open `nano` and still need to remember its shortcuts and key combinations.
+You are in a terminal and need to change one line in a config file. You type `vim`, and now you are thinking about
+modes and how to quit. You type `nano`, and you are reading the shortcut bar at the bottom to find out how to save.
 
-You didn't open the terminal to learn another editor. You just wanted to edit a file and get back to work.
+I wanted an editor where Ctrl+S saves, Ctrl+Z undoes, Ctrl+F finds and Ctrl+C copies, so I could open a file, fix it
+and get back to work. cmshell is that editor. It is one binary with no setup, and if you can use a text box in a
+browser you can use it.
 
-**That is the problem cmshell aims to solve.**
+Vim and Nano are good editors with a lot of history behind them. cmshell is for the people (me included) who never
+wanted to learn an editor just to edit a file.
 
-## The Solution
+## What it does
 
-cmshell provides a simple, familiar editing experience directly in your terminal.
+- Opens a file, several files in tabs, or a whole folder with a file explorer on the side.
+- Saves your file exactly as it was apart from your change: tabs, line endings (LF or CRLF), the final newline and
+  file permissions are kept. It writes a temporary file and renames it, so a crash mid-save can't leave you with half a
+  file.
+- Handles files up to 1 GB. On a Windows 11 PC it opens a one-million-line file in about 50 ms and saves a
+  300 MB file in under half a second.
+- Undo and redo one word at a time, Shift+arrow selection, word jumps, and copy and paste through the system clipboard.
+  Over SSH, copying also reaches your own clipboard if your terminal supports OSC 52.
+- Follows the file's own indentation. A new file gets the usual style for its type (tabs for Go and Makefiles, two
+  spaces for YAML and JSON), and Enter indents after `{`, `[`, `(` or a YAML `key:`.
+- Find and replace as you type, with a case switch and Replace All as one undo step. You can also jump to a line
+  number or search every file in a folder.
+- Syntax colours for hundreds of languages (through [Chroma](https://github.com/alecthomas/chroma)), dark and light
+  themes, bracket matching and word wrap.
+- A command palette (F1) that lists every command with its shortcut, so you never have to remember one.
+- Measures Hindi, emoji and other wide characters the way your terminal draws them, so the cursor stays where you see it.
+- Warns you before it overwrites a file another program changed, and before you quit with unsaved work.
 
-No complicated modes. No extensive command memorization. No unnecessary learning curve.
+![The command palette filtered to "save", showing Save, Save As and Save All with their shortcuts](assets/command-palette.png)
 
-If you know the basic keyboard commands for editing text, you can get started.
+## Install
 
-Open a file, make your changes, save it, and continue working.
+You don't need Go or anything else installed. Paste one line into a terminal.
 
-The goal is simple:
+Windows (PowerShell):
 
-> Spend your time writing code, not learning how to operate your editor.
+```powershell
+irm https://raw.githubusercontent.com/abhishekkumar236/CMShell/main/install.ps1 | iex
+```
 
-## Features
+Linux and macOS:
 
-- **Open anything from the command line:** one file, several files (tabs), or a folder (file explorer).
-  A missing file opens empty; nothing is written until you save.
-- **Never damages a file:** tabs, line endings (LF/CRLF), the final newline and permissions stay exactly
-  as they were; saving is crash-safe (a temporary file, then one rename). Files up to 1 GB.
-- **VS Code editing:** undo/redo (one word per step), selection with Shift, copy/cut/paste with the system
-  clipboard (also over SSH), word moves, smart Home.
-- **Smart indentation:** detected from the file, or the usual style for its type (Go and Makefiles: tabs;
-  YAML and JSON: 2 spaces). Enter indents after `{ [ (` and YAML `key:`; `}` steps back. Tab/Shift+Tab
-  indent selected lines.
-- **Find and replace** (as you type, case option, replace all in one undo step), **go to line**,
-  **search in a whole folder**.
-- **Syntax colours** for hundreds of languages, dark and light themes, bracket matching, word wrap.
-- **Command palette** (F1) with every command, and custom shortcuts in a settings file.
-- Any language: Hindi, emoji and wide letters are measured the way your terminal draws them.
-- Warns before overwriting a file another program changed, and before quitting with unsaved files.
+```bash
+curl -fsSL https://raw.githubusercontent.com/abhishekkumar236/CMShell/main/install.sh | sh
+```
 
-## Getting Started
+The script downloads the latest release for your system, checks it against the release's checksums and puts
+`cmshell` on your PATH (`%LOCALAPPDATA%\Programs\cmshell` on Windows, `~/.local/bin` on Linux and macOS). It needs
+no administrator rights. Run the same line again to update. Then open any file:
 
-### Install
+```bash
+cmshell config.ts
+```
+
+### Download it yourself
+
+Every [release](https://github.com/abhishekkumar236/CMShell/releases/latest) has a file for each system:
+
+| System | File |
+| --- | --- |
+| Windows (most PCs) | `cmshell_windows_amd64.zip` |
+| Windows on ARM | `cmshell_windows_arm64.zip` |
+| Linux | `cmshell_linux_amd64.tar.gz` or `cmshell_linux_arm64.tar.gz` |
+| macOS, Apple Silicon (M1 and later) | `cmshell_darwin_arm64.tar.gz` |
+| macOS, Intel | `cmshell_darwin_amd64.tar.gz` |
+
+Unzip it and run `cmshell` from that folder, or move it to a folder on your PATH. The binaries are not signed yet, so
+Windows SmartScreen or macOS Gatekeeper may warn the first time you open a file downloaded with a browser. On macOS,
+`xattr -d com.apple.quarantine cmshell` clears that warning. The install scripts download without a browser, which
+avoids that check.
+
+### With Go
+
+If you have [Go](https://go.dev/dl/) 1.27 or later:
 
 ```bash
 go install github.com/abhishekkumar236/cmshell@latest
 ```
 
-Or from a clone: `go build -o cmshell .` (needs Go 1.27 or later).
-
-### Run
+Or build from source:
 
 ```bash
-cmshell                  # an empty Untitled file
-cmshell main.go ci.yml   # open files in tabs
-cmshell .                # open a folder in the file explorer
-cmshell --version
-cmshell --config my-settings.json
+git clone https://github.com/abhishekkumar236/CMShell.git
+cd CMShell
+go build -o cmshell .
 ```
 
-## Keyboard Shortcuts
+### Uninstall
+
+Delete `cmshell.exe` from `%LOCALAPPDATA%\Programs\cmshell` (Windows) or `cmshell` from `~/.local/bin` (Linux and
+macOS). On Windows, also remove that folder from your user PATH in "Edit environment variables for your account".
+
+## Usage
+
+```bash
+cmshell                       # start with an empty Untitled file
+cmshell notes.txt             # open a file (a name that doesn't exist yet opens empty)
+cmshell main.go config.yml    # open several files in tabs
+cmshell .                     # open the current folder in the file explorer
+cmshell --config my.json      # use a different settings file
+cmshell --version
+```
+
+Nothing is written to disk until you press Ctrl+S.
+
+## Keyboard shortcuts
 
 | Shortcut | Action |
 | --- | --- |
@@ -77,30 +130,36 @@ cmshell --config my-settings.json
 | `Ctrl+PgDn` / `Ctrl+PgUp` | Next / previous tab |
 | `Ctrl+Q` | Quit (asks about unsaved files) |
 | `Ctrl+Z` / `Ctrl+Y` | Undo / Redo |
-| `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / Cut / Paste (nothing selected: the whole line) |
+| `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / Cut / Paste (with nothing selected: the whole line) |
 | `Ctrl+A` | Select all |
 | `Shift` + arrows, Home, End, PgUp, PgDn | Select |
 | `Ctrl+Left` / `Ctrl+Right` | Word left / right (`Ctrl+Shift` to select) |
 | `Ctrl+Backspace` / `Ctrl+Delete` | Delete a word |
 | `Ctrl+Home` / `Ctrl+End` | Start / end of the file |
-| `Tab` / `Shift+Tab` | Indent / outdent (all selected lines) |
+| `Tab` / `Shift+Tab` | Indent / outdent (every selected line) |
 | `Ctrl+F` / `Ctrl+H` | Find / Replace (`Enter` next, `↑` previous, `Alt+C` case, `Alt+A` replace all) |
 | `F3` / `Shift+F3` | Next / previous match |
 | `Ctrl+G` | Go to line (`12` or `12:5`) |
 | `Ctrl+Shift+F` | Search in the folder |
 | `Ctrl+B` | File explorer: show, focus, hide (`n` new file, `N` new folder, `r` rename, `d` delete) |
 | `F1` or `Ctrl+Shift+P` | Command palette |
-| `Alt+Z` | Word wrap on/off |
+| `Alt+Z` | Word wrap on or off |
 
-Some terminals don't send every combination: Ctrl+Shift keys need Windows or a terminal with enhanced
-keyboard reporting (kitty, WezTerm, foot, recent Windows Terminal); every command is also in the palette.
-On older Linux terminals Ctrl+Backspace arrives as Ctrl+H (Replace).
+Some terminals don't pass every key combination through. Ctrl+Shift shortcuts work on Windows and in terminals with
+enhanced keyboard reporting (kitty, WezTerm, foot, recent Windows Terminal). On older Linux terminals Ctrl+Backspace
+arrives as Ctrl+H, which opens Replace. Every command is in the palette either way.
 
 ## Settings
 
-`F1` → "Open Settings" opens the file (`%AppData%\cmshell\settings.json` on Windows,
-`~/.config/cmshell/settings.json` on Linux, `~/Library/Application Support/cmshell/settings.json` on macOS).
-Every field is optional; changes apply the next time cmshell starts.
+Press `F1` and choose "Open Settings". The file lives at:
+
+| System | Path |
+| --- | --- |
+| Windows | `%AppData%\cmshell\settings.json` |
+| Linux | `~/.config/cmshell/settings.json` |
+| macOS | `~/Library/Application Support/cmshell/settings.json` |
+
+Every field is optional, and changes apply the next time cmshell starts.
 
 ```json
 {
@@ -113,34 +172,53 @@ Every field is optional; changes apply the next time cmshell starts.
 }
 ```
 
-`keys` maps a key to a command id (the ids are in `internal/terminal/commands.go`); `"none"` switches a key off.
+`keys` maps a key to a command id, and `"none"` switches a key off. The command ids are listed in
+[internal/terminal/commands.go](internal/terminal/commands.go). If the file has a mistake, cmshell starts with the
+defaults and shows the problem in the status bar.
 
-## Why cmshell?
+## Platforms
 
-There are already powerful terminal editors like Vim and Nano. They serve their purposes well.
+Each release has builds for Windows, Linux and macOS, on both x86-64 and ARM64. The tests run on Windows 11 and
+Linux, and the Linux ARM64 build has been run under emulation. Nobody has tried the macOS builds yet. If you use a
+Mac, please [open an issue](https://github.com/abhishekkumar236/CMShell/issues) and say how it went.
 
-cmshell isn't trying to replace advanced editors or compete with their extensive customization capabilities.
+## Project status
 
-It targets a different experience: **quick, straightforward terminal editing for developers who don't want another editor-specific workflow to learn.**
+cmshell is young, so expect rough edges. The editing engine has a test suite of more
+than 350 tests that run on Windows and Linux, including checks that undo restores every edit exactly.
 
-Whether you're changing a config file, editing a script, or making a quick code correction, cmshell aims to make the process feel natural.
+On the roadmap:
 
-## Built With
+- Language server support (go to definition, errors as you type)
+- Git integration
+- AI help inside the editor
 
-- [Go](https://go.dev/) — Core language.
-- [Bubble Tea v2](https://github.com/charmbracelet/bubbletea) — Terminal application framework.
-- [Lip Gloss v2](https://github.com/charmbracelet/lipgloss) — Colours.
-- [Chroma](https://github.com/alecthomas/chroma) — Syntax colours.
-- [atotto/clipboard](https://github.com/atotto/clipboard) — System clipboard.
+The long-term goal is a full editor you can shape to your own taste, the way people shape Neovim, while keeping the
+shortcuts everyone already knows.
 
-## Project Status
+## Contributing
 
-<em>Early development — not production-ready yet.</em>
+Bug reports, ideas and pull requests are all welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how the code is
+laid out, how to run the tests and what a good pull request looks like.
 
-cmshell is being built incrementally, with a focus on simplicity, speed, and a comfortable developer experience.
+If cmshell is useful to you, a star on GitHub helps other people find it.
 
-Contributions, ideas, and feedback are welcome.
+## Built with
+
+- [Go](https://go.dev/)
+- [Bubble Tea](https://github.com/charmbracelet/bubbletea) and [Lip Gloss](https://github.com/charmbracelet/lipgloss)
+  for the terminal screen
+- [Chroma](https://github.com/alecthomas/chroma) for syntax colours
+- [atotto/clipboard](https://github.com/atotto/clipboard) for the system clipboard
 
 ## License
 
-License details will be added before the first public release.
+cmshell is released under the [MIT License](LICENSE).
+
+---
+
+<div align="center">
+
+Made by [Abhishek Kumar](https://github.com/abhishekkumar236)
+
+</div>

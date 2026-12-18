@@ -48,10 +48,14 @@ type highlighter struct {
 	recolour             bool // redo the colours at the next draw even if slow
 }
 
+// wrongLexer lists file names Chroma matches to the wrong language. They get no colours.
+// go.mod: Chroma gives every *.mod file AMPL and has no lexer for Go module files.
+var wrongLexer = map[string]bool{"go.mod": true}
+
 func newHighlighter(path, styleName string, on bool) *highlighter {
 	h := &highlighter{style: styles.Get(styleName), colours: map[chroma.TokenType]cell{}}
-	if on && path != "" {
-		h.lexer = lexers.Match(filepath.Base(path))
+	if name := filepath.Base(path); on && path != "" && !wrongLexer[name] {
+		h.lexer = lexers.Match(name)
 	}
 	return h
 }

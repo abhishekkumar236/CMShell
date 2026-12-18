@@ -756,6 +756,22 @@ func colourCode(hex string) string {
 	return c[strings.Index(c, "48"):strings.LastIndex(c, "m")]
 }
 
+// The status bar names the file's language; "" shows nothing.
+func TestLanguageName(t *testing.T) {
+	tests := []struct{ file, want string }{
+		{"main.go", "Go"},
+		{"go.mod", ""}, // Chroma calls every *.mod file AMPL; go.mod is a Go module file
+		{"go.sum", ""},
+		{"model.mod", "AMPL"}, // other .mod files really can be AMPL: left to Chroma
+		{"notes.txt", ""},
+	}
+	for _, tt := range tests {
+		if got := newHighlighter(tt.file, "catppuccin-mocha", true).language(); got != tt.want {
+			t.Errorf("%s: language %q, want %q", tt.file, got, tt.want)
+		}
+	}
+}
+
 func TestCommandPalette(t *testing.T) {
 	m, _ := openFile(t, "a.txt", text("x"), 80, 12)
 	m = press(m, "f1")

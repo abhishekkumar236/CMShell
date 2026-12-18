@@ -35,3 +35,5 @@ go.work.sum
 
 # folders
 docs
+# GoReleaser output
+dist/
