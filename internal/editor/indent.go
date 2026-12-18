@@ -3,19 +3,18 @@ package editor
 import (
 	"fmt"
 	"path/filepath"
-	"slices"
 	"strings"
 	"unicode/utf8"
 )
 
-// TabSize is how many screen columns a tab character takes, and the size of one level
-// when tabs have to be counted as spaces. Moves to the config file in Milestone 3.
-const TabSize = 4
+// DefaultTabSize is how many screen columns a tab takes when the config sets nothing.
+const DefaultTabSize = 4
 
 // Indent says how a file is indented.
 type Indent struct {
-	Unit string // one level: "\t", or spaces such as "  "
-	YAML bool   // YAML: a line ending in ":" or "|" opens a block, and tabs are never used
+	Unit    string // one level: "\t", or spaces such as "  "
+	YAML    bool   // YAML: a line ending in ":" or "|" opens a block, and tabs are never used
+	TabSize int    // screen columns of a tab (0 means DefaultTabSize)
 }
 
 // Label is what the status bar shows, like VS Code: "Tabs" or "Spaces: 2".
@@ -29,16 +28,27 @@ func (in Indent) Label() string {
 // size is the width of one level in columns.
 func (in Indent) size() int {
 	if in.Unit == "\t" {
-		return TabSize
+		return in.tabSize()
 	}
 	return len(in.Unit)
+}
+
+func (in Indent) tabSize() int {
+	if in.TabSize <= 0 {
+		return DefaultTabSize
+	}
+	return in.TabSize
 }
 
 // DetectIndent works out how a file is indented from its lines, like VS Code. A file
 // with no indentation yet gets the usual style for its type: Go and Makefiles use tabs,
 // YAML and JSON 2 spaces, anything else 4 spaces. YAML never gets tabs: YAML does not
-// allow them for indentation.
-func DetectIndent(b *Buffer, filename string) Indent {
+// allow them for indentation. tabSize is the config's tab width, also used as the
+// number of spaces for files that are not YAML or JSON.
+func DetectIndent(b *Buffer, filename string, tabSize int) Indent {
+	if tabSize <= 0 {
+		tabSize = DefaultTabSize
+	}
 	name := strings.ToLower(filepath.Base(filename))
 	ext := filepath.Ext(name)
 	yaml := ext == ".yml" || ext == ".yaml"
@@ -67,19 +77,19 @@ func DetectIndent(b *Buffer, filename string) Indent {
 	}
 
 	if tabLines > spaceLines && !yaml {
-		return Indent{Unit: "\t"}
+		return Indent{Unit: "\t", TabSize: tabSize}
 	}
 	if step := mostCommon(steps); step > 0 {
-		return Indent{Unit: strings.Repeat(" ", step), YAML: yaml}
+		return Indent{Unit: strings.Repeat(" ", step), YAML: yaml, TabSize: tabSize}
 	}
 
 	switch {
 	case ext == ".go" || ext == ".mk" || name == "makefile" || name == "gnumakefile":
-		return Indent{Unit: "\t"}
+		return Indent{Unit: "\t", TabSize: tabSize}
 	case yaml || ext == ".json":
-		return Indent{Unit: "  ", YAML: yaml}
+		return Indent{Unit: "  ", YAML: yaml, TabSize: tabSize}
 	default:
-		return Indent{Unit: "    "}
+		return Indent{Unit: strings.Repeat(" ", tabSize), TabSize: tabSize}
 	}
 }
 
@@ -109,8 +119,7 @@ var closers = map[byte]byte{'{': '}', '[': ']', '(': ')'}
 //   - if only indentation was before the cursor, that line is left empty, not full of spaces.
 func (b *Buffer) Newline(row, col int, in Indent) (int, int) {
 	line := b.lines[row]
-	i := byteOffset(line, col)
-	before, after := line[:i], line[i:]
+	before, after := line[:byteOffset(line, col)], line[byteOffset(line, col):]
 	indent := before[:indentLen(before)]
 	code := strings.TrimRight(before, " \t")
 
@@ -118,20 +127,15 @@ func (b *Buffer) Newline(row, col int, in Indent) (int, int) {
 	if opensBlock(code, in.YAML) {
 		newIndent += in.Unit
 	}
+	text := "\n" + newIndent
 
+	from := Pos{row, col}
 	if code == "" {
-		before = "" // only indentation before the cursor: don't leave it behind
+		from.Col = 0 // only indentation before the cursor: don't leave it behind
+	} else if closer, ok := closers[code[len(code)-1]]; ok && strings.HasPrefix(after, string(closer)) {
+		text += "\n" + indent // Enter between a pair like {|}: the closer gets its own line
 	}
-	b.lines[row] = before
-	b.lines = slices.Insert(b.lines, row+1, newIndent+after)
-
-	// Enter between a pair like {|}: the closing bracket moves to its own line below.
-	if code != "" {
-		if closer, ok := closers[code[len(code)-1]]; ok && strings.HasPrefix(after, string(closer)) {
-			b.lines[row+1] = newIndent
-			b.lines = slices.Insert(b.lines, row+2, indent+after)
-		}
-	}
+	b.Replace(from, Pos{row, col}, text)
 	return row + 1, utf8.RuneCountInString(newIndent)
 }
 
@@ -155,14 +159,16 @@ func opensBlock(code string, yaml bool) bool {
 	return strings.HasSuffix(end, "|") || strings.HasSuffix(end, ">")
 }
 
-// Type inserts typed text. Typing } ] or ) when only indentation is before the cursor
-// first removes one level, so the bracket lines up with the line that opened the block.
+// Type inserts typed text. Typing } ] or ) right after the indentation (nothing else
+// before the cursor) first removes one level, so the bracket lines up with the line
+// that opened the block.
 //
 //	"\t\t", Type(0, 2, "}", tabs) → "\t}", cursor (0, 2)
 func (b *Buffer) Type(row, col int, text string, in Indent) (int, int) {
-	before := b.lines[row][:byteOffset(b.lines[row], col)]
 	isCloser := text == "}" || text == "]" || text == ")"
-	if isCloser && before != "" && strings.TrimLeft(before, " \t") == "" {
+	// The cursor must be at the END of the indentation: inside it, Outdent could remove
+	// more than what is before the cursor.
+	if isCloser && col > 0 && col == indentLen(b.lines[row]) {
 		col -= b.Outdent(row, in)
 	}
 	return b.Insert(row, col, text)
@@ -194,7 +200,7 @@ func (b *Buffer) Backspace(row, col int, in Indent) (int, int) {
 		if n == 0 {
 			n = in.size()
 		}
-		b.lines[row] = line[n:] // all of `before` is spaces, so removing from the start is the same
+		b.Replace(Pos{row, col - n}, Pos{row, col}, "")
 		return row, col - n
 	}
 	return b.DeleteBefore(row, col)
@@ -215,6 +221,8 @@ func (b *Buffer) Outdent(row int, in Indent) int {
 			n = min(spaces, in.size())
 		}
 	}
-	b.lines[row] = line[n:]
+	if n > 0 {
+		b.Replace(Pos{row, 0}, Pos{row, n}, "")
+	}
 	return n
 }

@@ -32,65 +32,88 @@ The goal is simple:
 
 ## Features
 
-### Currently implemented
-
-- Terminal-based text editing.
-- Text input and cursor navigation.
-- Line numbers.
-- Terminal resizing.
-- `Ctrl+S` to save content.
-- `Ctrl+C` to exit.
-
-### Planned
-
-- Open existing files directly from the command line.
-- Create and save files.
-- File-aware save operations.
-- Unsaved changes indicator.
-- Status bar with file information.
-- Scrolling and improved navigation.
-- Search and replace.
-- Multiple open files and tabs.
-- Syntax highlighting.
-- Customizable themes and keybindings.
-
-cmshell is actively under development. Features listed under Planned are not available yet.
+- **Open anything from the command line:** one file, several files (tabs), or a folder (file explorer).
+  A missing file opens empty; nothing is written until you save.
+- **Never damages a file:** tabs, line endings (LF/CRLF), the final newline and permissions stay exactly
+  as they were; saving is crash-safe (a temporary file, then one rename). Files up to 1 GB.
+- **VS Code editing:** undo/redo (one word per step), selection with Shift, copy/cut/paste with the system
+  clipboard (also over SSH), word moves, smart Home.
+- **Smart indentation:** detected from the file, or the usual style for its type (Go and Makefiles: tabs;
+  YAML and JSON: 2 spaces). Enter indents after `{ [ (` and YAML `key:`; `}` steps back. Tab/Shift+Tab
+  indent selected lines.
+- **Find and replace** (as you type, case option, replace all in one undo step), **go to line**,
+  **search in a whole folder**.
+- **Syntax colours** for hundreds of languages, dark and light themes, bracket matching, word wrap.
+- **Command palette** (F1) with every command, and custom shortcuts in a settings file.
+- Any language: Hindi, emoji and wide letters are measured the way your terminal draws them.
+- Warns before overwriting a file another program changed, and before quitting with unsaved files.
 
 ## Getting Started
 
-### Prerequisites
-
-- Go 1.22 or later.
-- A terminal that supports interactive applications.
-
-### Clone the repository
+### Install
 
 ```bash
-git clone https://github.com/abhishekkumar236/cmshell.git
-cd cmshell
+go install github.com/abhishekkumar236/cmshell@latest
 ```
 
-### Install dependencies
+Or from a clone: `go build -o cmshell .` (needs Go 1.27 or later).
+
+### Run
 
 ```bash
-go mod tidy
-```
-
-### Run cmshell
-
-```bash
-go run .
+cmshell                  # an empty Untitled file
+cmshell main.go ci.yml   # open files in tabs
+cmshell .                # open a folder in the file explorer
+cmshell --version
+cmshell --config my-settings.json
 ```
 
 ## Keyboard Shortcuts
 
-| Shortcut   | Action          |
-| ---------- | --------------- |
-| `Ctrl + S` | Save            |
-| `Ctrl + C` | Exit            |
-| Arrow keys | Move the cursor |
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl+S` / `Ctrl+Shift+S` | Save / Save As |
+| `Ctrl+O` / `Ctrl+N` / `Ctrl+W` | Open file / New file / Close tab |
+| `Ctrl+PgDn` / `Ctrl+PgUp` | Next / previous tab |
+| `Ctrl+Q` | Quit (asks about unsaved files) |
+| `Ctrl+Z` / `Ctrl+Y` | Undo / Redo |
+| `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / Cut / Paste (nothing selected: the whole line) |
+| `Ctrl+A` | Select all |
+| `Shift` + arrows, Home, End, PgUp, PgDn | Select |
+| `Ctrl+Left` / `Ctrl+Right` | Word left / right (`Ctrl+Shift` to select) |
+| `Ctrl+Backspace` / `Ctrl+Delete` | Delete a word |
+| `Ctrl+Home` / `Ctrl+End` | Start / end of the file |
+| `Tab` / `Shift+Tab` | Indent / outdent (all selected lines) |
+| `Ctrl+F` / `Ctrl+H` | Find / Replace (`Enter` next, `↑` previous, `Alt+C` case, `Alt+A` replace all) |
+| `F3` / `Shift+F3` | Next / previous match |
+| `Ctrl+G` | Go to line (`12` or `12:5`) |
+| `Ctrl+Shift+F` | Search in the folder |
+| `Ctrl+B` | File explorer: show, focus, hide (`n` new file, `N` new folder, `r` rename, `d` delete) |
+| `F1` or `Ctrl+Shift+P` | Command palette |
+| `Alt+Z` | Word wrap on/off |
 
-More shortcuts will be added as the editor develops.
+Some terminals don't send every combination: Ctrl+Shift keys need Windows or a terminal with enhanced
+keyboard reporting (kitty, WezTerm, foot, recent Windows Terminal); every command is also in the palette.
+On older Linux terminals Ctrl+Backspace arrives as Ctrl+H (Replace).
+
+## Settings
+
+`F1` → "Open Settings" opens the file (`%AppData%\cmshell\settings.json` on Windows,
+`~/.config/cmshell/settings.json` on Linux, `~/Library/Application Support/cmshell/settings.json` on macOS).
+Every field is optional; changes apply the next time cmshell starts.
+
+```json
+{
+  "tabSize": 4,
+  "theme": "dark",
+  "wordWrap": false,
+  "maxFileSizeMB": 1024,
+  "syntaxColors": true,
+  "keys": { "f2": "save", "ctrl+d": "selectAll", "ctrl+h": "none" }
+}
+```
+
+`keys` maps a key to a command id (the ids are in `internal/terminal/commands.go`); `"none"` switches a key off.
 
 ## Why cmshell?
 
@@ -105,9 +128,10 @@ Whether you're changing a config file, editing a script, or making a quick code 
 ## Built With
 
 - [Go](https://go.dev/) — Core language.
-- [Bubble Tea](https://github.com/charmbracelet/bubbletea) — Terminal application framework.
-- [Bubbles](https://github.com/charmbracelet/bubbles) — Reusable terminal UI components.
-- [Lip Gloss](https://github.com/charmbracelet/lipgloss) — Terminal styling (planned).
+- [Bubble Tea v2](https://github.com/charmbracelet/bubbletea) — Terminal application framework.
+- [Lip Gloss v2](https://github.com/charmbracelet/lipgloss) — Colours.
+- [Chroma](https://github.com/alecthomas/chroma) — Syntax colours.
+- [atotto/clipboard](https://github.com/atotto/clipboard) — System clipboard.
 
 ## Project Status
 

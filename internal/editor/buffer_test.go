@@ -45,12 +45,12 @@ func TestNewBuffer(t *testing.T) {
 		ending string
 	}{
 		{"empty file", "", []string{""}, "\n"},
-		{"only a newline", "\n", []string{""}, "\n"},
+		{"only a newline: two empty lines (Q2 B)", "\n", []string{"", ""}, "\n"},
 		{"unix, no final newline", "a\nb", []string{"a", "b"}, "\n"},
-		{"windows", "a\r\nb\r\n", []string{"a", "b"}, "\r\n"},
+		{"windows, final newline gives an empty last line", "a\r\nb\r\n", []string{"a", "b", ""}, "\r\n"},
 		{"lone CR is text", "a\r", []string{"a\r"}, "\n"},
-		{"mixed, CRLF majority", "a\r\nb\r\nc\n", []string{"a", "b", "c"}, "\r\n"},
-		{"mixed tie goes to LF", "a\nb\r\n", []string{"a", "b"}, "\n"},
+		{"mixed, CRLF majority", "a\r\nb\r\nc\n", []string{"a", "b", "c", ""}, "\r\n"},
+		{"mixed tie goes to LF", "a\nb\r\n", []string{"a", "b", ""}, "\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

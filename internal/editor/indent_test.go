@@ -32,10 +32,16 @@ func TestDetectIndent(t *testing.T) {
 		{"new text file", "notes.txt", "", spaces4},
 		{"a file with no indentation yet", "notes.txt", "one\ntwo\n", spaces4},
 	}
+	// The config's tab size decides the spaces for files that are not YAML or JSON.
+	if got := DetectIndent(NewBuffer(nil), "notes.txt", 2); got.Unit != "  " || got.TabSize != 2 {
+		t.Errorf("tab size 2: got %+v", got)
+	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := DetectIndent(NewBuffer([]byte(tt.content)), tt.filename); got != tt.want {
-				t.Errorf("got %+v, want %+v", got, tt.want)
+			want := tt.want
+			want.TabSize = DefaultTabSize
+			if got := DetectIndent(NewBuffer([]byte(tt.content)), tt.filename, 0); got != want {
+				t.Errorf("got %+v, want %+v", got, want)
 			}
 		})
 	}
@@ -92,6 +98,7 @@ func TestType(t *testing.T) {
 	}{
 		{"} on an indented empty line steps back", "\t\t", 2, "}", tabs, "\t}", 2},
 		{"] with spaces steps back one level", "    ", 4, "]", spaces2, "  ]", 3},
+		{"} inside the indentation is just typed", "    y", 1, "}", spaces4, " }   y", 2},
 		{") steps back too", "        ", 8, ")", spaces4, "    )", 5},
 		{"} after text is just typed", "\tx", 2, "}", tabs, "\tx}", 3},
 		{"} at column 0", "", 0, "}", tabs, "}", 1},

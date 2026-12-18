@@ -4,339 +4,499 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"strconv"
+	"path/filepath"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
+	"github.com/abhishekkumar236/cmshell/internal/config"
 	"github.com/abhishekkumar236/cmshell/internal/editor"
+	"github.com/atotto/clipboard"
 	"github.com/charmbracelet/x/ansi"
 )
 
+// Model is the whole app on screen: the open files (tabs), the file explorer, and
+// whatever is asking for input (Find bar, a question, the command palette). Bubble Tea
+// calls Update for every key and View to draw.
+//
+// Every editing rule lives in editor.Document; this layer turns keys into its calls
+// and draws the result.
 type Model struct {
-	content  *editor.Buffer
-	filename string
-	indent   editor.Indent // how this file is indented: decides Tab, Enter and Backspace
-	cursor   editor.Cursor
-	wantX    int // the screen column Up and Down try to keep, like VS Code
-	top      int // first line on screen (vertical scrolling)
-	left     int // first screen column shown (horizontal scrolling)
-	width    int
-	height   int
-	method   ansi.Method // how the terminal measures wide letters (see ModeReportMsg)
-	dirty    bool        // changed since the last save; shown as ●
-	quitting bool        // the "Save changes?" question is showing
-	status   string      // last message for the status bar, e.g. "Saved"
+	cfg   config.Config
+	theme Theme
+	keys  map[string]string // key name → command id (defaults + the settings file)
+	ms    measure
+	wrap  bool // word wrap
+
+	tabs   []*tab
+	active int
+
+	explorer *explorer // nil until a folder is opened
+	sidebar  bool      // the explorer is showing
+	focus    focus
+
+	find      *finder  // the Find bar, when open
+	prompt    *prompt  // a one-line question, when open
+	confirm   *confirm // a y/n question, when open
+	picker    *picker  // the command palette or search results, when open
+	lastQuery string   // for F3 after the Find bar is closed
+
+	clip      clipboardAPI
+	clipText  string // the last text we copied
+	clipLine  bool   // ...and whether it was a whole line (copied with nothing selected)
+	searchID  int    // the newest folder search; older results are ignored
+	startDir  string // the folder cmshell was started in
+	status    string
+	statusErr bool // the status message is an error (shown in the error colour)
+
+	width, height int
+	wrapCache     wrapCache // see segs
+
+	recolourPending bool // a recolourMsg timer is running
 }
 
-var (
-	lineNumberStyle = lipgloss.NewStyle().
-			Foreground(lipgloss.Color("240"))
+type focus int
 
-	statusBarStyle = lipgloss.NewStyle().
-			Background(lipgloss.Color("#303446")).
-			Foreground(lipgloss.Color("#c6d0f5")).
-			Padding(0, 1).
-			Bold(true)
-
-	activeLineStyle = lipgloss.NewStyle().
-			Background(lipgloss.Color("#292d3e")).
-			Foreground(lipgloss.Color("#ffffff"))
-
-	footerStyle = lipgloss.NewStyle().
-			Background(lipgloss.Color("#89b4fa")).
-			Foreground(lipgloss.Color("#1e1e2e")).
-			Bold(true).
-			Padding(0, 1)
+const (
+	focusEditor focus = iota
+	focusExplorer
 )
 
-func InitialModel(filename string) (Model, error) {
-	fileData, err := editor.LoadFile(filename, editor.MaxFileSize)
+// tab is one open file and how it is scrolled.
+type tab struct {
+	doc    *editor.Document
+	hl     *highlighter
+	wantX  int // the screen column (inside its row) that Up and Down try to keep, like VS Code
+	top    int // first line on screen...
+	topSeg int // ...and which of its wrapped rows is first
+	left   int // first screen column shown (horizontal scrolling, word wrap off)
+}
 
-	status := ""
-	switch {
-	case errors.Is(err, os.ErrNotExist):
-		status = "New file" // open it empty; the first Ctrl+S creates it
-	case err != nil:
-		return Model{}, err
+// clipboardAPI is the system clipboard. Tests give a fake one, so running the tests
+// never touches yours.
+type clipboardAPI interface {
+	Read() (string, error)
+	Write(text string) error
+}
+
+type systemClipboard struct{}
+
+func (systemClipboard) Read() (string, error)   { return clipboard.ReadAll() }
+func (systemClipboard) Write(text string) error { return clipboard.WriteAll(text) }
+
+// New opens files (none: an empty Untitled file) and, if folder is not "", shows it in
+// the file explorer. An error means a file could not be opened (a folder given as a
+// file, over the size limit, no permission): main prints it before the screen starts.
+func New(cfg config.Config, files []string, folder string) (*Model, error) {
+	theme := themes[cfg.Theme]
+	m := &Model{
+		cfg:   cfg,
+		theme: theme,
+		ms:    measure{method: ansi.WcWidth, tabSize: cfg.TabSize},
+		wrap:  cfg.WordWrap,
+		clip:  systemClipboard{},
 	}
+	m.startDir, _ = os.Getwd()
 
-	content := editor.NewBuffer(fileData)
-	return Model{
-		content:  content,
-		filename: filename,
-		indent:   editor.DetectIndent(content, filename),
-		status:   status,
-	}, nil
+	var problems []string
+	m.keys, problems = keymap(cfg.Keys)
+
+	for _, path := range files {
+		isNew, err := m.openPath(path)
+		if err != nil {
+			return nil, err
+		}
+		if isNew {
+			m.status = "New file: nothing is written until you save"
+		}
+	}
+	if len(m.tabs) == 0 {
+		m.newTab(editor.NewDocument("", nil, cfg.TabSize))
+	}
+	m.active = 0
+
+	if folder != "" {
+		e, err := newExplorer(folder)
+		if err != nil {
+			return nil, err
+		}
+		m.explorer, m.sidebar, m.focus = e, true, focusExplorer
+		m.startDir = e.root.path
+	}
+	if len(problems) > 0 {
+		m.setError("Settings: " + strings.Join(problems, "; "))
+	}
+	return m, nil
 }
 
-func (m Model) Init() tea.Cmd {
-	return nil
+// SetStatus shows a message in the status bar (main uses it for settings errors).
+func (m *Model) SetStatus(msg string, isError bool) {
+	m.status, m.statusErr = msg, isError
 }
 
-func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m *Model) setError(msg string) { m.SetStatus(msg, true) }
+func (m *Model) setInfo(msg string)  { m.SetStatus(msg, false) }
+
+func (m *Model) cur() *tab                 { return m.tabs[m.active] }
+func (m *Model) doc() *editor.Document     { return m.cur().doc }
+func (m *Model) buf() *editor.Buffer       { return m.doc().Buf() }
+func (m *Model) line(row int) string       { return m.buf().Line(row) }
+func (m *Model) highlightOn(p string) bool { return m.cfg.SyntaxColors && p != "" }
+
+// newTab adds a tab for d and makes it the active one.
+func (m *Model) newTab(d *editor.Document) {
+	m.tabs = append(m.tabs, &tab{doc: d, hl: newHighlighter(d.Path, m.theme.Chroma, m.highlightOn(d.Path))})
+	m.active = len(m.tabs) - 1
+}
+
+// openPath shows path in a tab: the tab it is already open in, or a new one.
+func (m *Model) openPath(path string) (isNew bool, err error) {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return false, err
+	}
+	for i, t := range m.tabs {
+		if t.doc.Path != "" && samePath(t.doc.Path, abs) {
+			m.active = i
+			return false, nil
+		}
+	}
+	d, isNew, err := editor.OpenDocument(abs, m.cfg.MaxFileSize(), m.cfg.TabSize)
+	if err != nil {
+		return false, err
+	}
+	// A single untouched Untitled tab (how cmshell starts without a file) is replaced.
+	if len(m.tabs) == 1 && m.tabs[0].doc.Path == "" && !m.tabs[0].doc.Dirty() {
+		m.tabs = nil
+	}
+	m.newTab(d)
+	return isNew, nil
+}
+
+func samePath(a, b string) bool {
+	if filepath.Separator == '\\' {
+		return strings.EqualFold(a, b) // Windows file names ignore upper/lower case
+	}
+	return a == b
+}
+
+func (m *Model) Init() tea.Cmd { return nil }
+
+func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
-		m.width = msg.Width
-		m.height = msg.Height
-		return m.scrollToCursor(), nil
+		m.width, m.height = msg.Width, msg.Height
+		m.scrollToCursor()
 
 	case tea.ModeReportMsg:
 		// Bubble Tea measures wide letters by visible letter when the terminal supports
 		// Unicode mode 2027. Do the same, so the cursor lands where letters are drawn.
 		supported := msg.Value == ansi.ModeSet || msg.Value == ansi.ModeReset || msg.Value == ansi.ModePermanentlySet
 		if msg.Mode == ansi.ModeUnicodeCore && supported {
-			m.method = ansi.GraphemeWidth
+			m.ms.method = ansi.GraphemeWidth
 		}
-		return m, nil
 
 	case tea.PasteMsg:
-		return m.edited(m.content.InsertText(m.cursor.Row, m.cursor.Col, msg.Content)), nil
+		return m, m.recolourLater(m.pasteText(msg.Content))
+
+	case searchDoneMsg:
+		m.showSearchResults(msg)
+
+	case recolourMsg:
+		m.recolourPending = false
+		m.cur().hl.recolour = true
 
 	case tea.KeyPressMsg:
-		if m.quitting {
-			return m.answerQuit(msg.String())
-		}
-		return m.pressed(msg)
+		return m, m.recolourLater(m.keyPressed(msg))
 	}
-
 	return m, nil
 }
 
-// pressed handles one key press.
-func (m Model) pressed(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	b, c, in := m.content, m.cursor, m.indent
+// recolourMsg arrives recolourDelay after a key when colouring is slow: the colours
+// are then redone once, instead of at every key.
+type recolourMsg struct{}
+
+// recolourLater adds a timer for recolourMsg to cmd when the colours are slow and no
+// timer is waiting yet.
+func (m *Model) recolourLater(cmd tea.Cmd) tea.Cmd {
+	if !m.cur().hl.slow || m.recolourPending {
+		return cmd
+	}
+	m.recolourPending = true
+	return tea.Batch(cmd, tea.Tick(recolourDelay, func(time.Time) tea.Msg { return recolourMsg{} }))
+}
+
+// keyPressed sends a key to whatever has the focus: a question first, then a prompt,
+// the palette, the Find bar, the explorer, and finally the editor.
+func (m *Model) keyPressed(msg tea.KeyPressMsg) tea.Cmd {
+	k := msg.String()
+	switch {
+	case m.confirm != nil:
+		return m.confirmKey(k)
+	case m.prompt != nil:
+		return m.promptKey(msg)
+	case m.picker != nil:
+		return m.pickerKey(msg)
+	}
+	if m.find != nil {
+		if cmd, used := m.findKey(msg); used {
+			return cmd
+		}
+	}
+	if m.sidebar && m.focus == focusExplorer {
+		if cmd, used := m.explorerKey(msg); used {
+			return cmd
+		}
+	}
+
 	m.status = "" // an old message goes away at the next key
-
-	switch msg.String() {
-	case "ctrl+s":
-		return m.save(), nil
-
-	case "ctrl+q", "ctrl+c":
-		if m.dirty {
-			m.quitting = true
-			m.status = "Save changes? y = save, n = don't save, Esc = cancel"
-			return m, nil
-		}
-		return m, tea.Quit
-
-	// Moving. Left, Right, Home and End are text moves; Up and Down need screen columns.
-	case "left":
-		return m.moved(c.Left(b)), nil
-	case "right":
-		return m.moved(c.Right(b)), nil
-	case "home":
-		return m.moved(c.Home(b)), nil
-	case "end":
-		return m.moved(c.End(b)), nil
-	case "up":
-		if c.Row == 0 {
-			return m.moved(editor.Cursor{}), nil // like VS Code: Up on the first line goes to its start
-		}
-		return m.movedTo(c.Row - 1), nil
-	case "down":
-		if c.Row == b.LineCount()-1 {
-			return m.moved(c.End(b)), nil // and Down on the last line goes to its end
-		}
-		return m.movedTo(c.Row + 1), nil
-	case "pgup":
-		m.top -= m.textRows() // the page scrolls together with the cursor
-		return m.movedTo(c.Row - m.textRows()), nil
-	case "pgdown":
-		m.top += m.textRows()
-		return m.movedTo(c.Row + m.textRows()), nil
-
-	// Editing. Each edit returns where the cursor goes; edited() takes it from there.
-	case "enter":
-		return m.edited(b.Newline(c.Row, c.Col, in)), nil
-	case "tab":
-		return m.edited(b.InsertTab(c.Row, c.Col, in)), nil
-	case "shift+tab":
-		removed := b.Outdent(c.Row, in)
-		if removed == 0 {
-			return m, nil
-		}
-		return m.edited(c.Row, max(0, c.Col-removed)), nil
-	case "backspace":
-		if c.Row == 0 && c.Col == 0 {
-			return m, nil // start of the file: nothing to delete, so don't mark the file as changed
-		}
-		return m.edited(b.Backspace(c.Row, c.Col, in)), nil
-	case "delete":
-		if c.Row == b.LineCount()-1 && c.Col == b.LineLen(c.Row) {
-			return m, nil // end of the file: nothing to delete
-		}
-		return m.edited(b.DeleteAt(c.Row, c.Col)), nil
+	if id, ok := m.keys[k]; ok {
+		return commandByID[id].run(m)
 	}
-
 	// Any other key that produces text (letters, digits, space, Hindi, emoji) is typed.
-	if msg.Text != "" {
-		return m.edited(b.Type(c.Row, c.Col, msg.Text, in)), nil
+	if msg.Text != "" && m.focus == focusEditor {
+		m.doc().Type(msg.Text)
+		m.edited()
 	}
-	return m, nil
+	return nil
 }
 
-// answerQuit handles the key pressed while "Save changes?" is showing.
-func (m Model) answerQuit(key string) (tea.Model, tea.Cmd) {
-	switch key {
-	case "y":
-		m = m.save()
-		m.quitting = false
-		if m.dirty {
-			return m, nil // the save failed: stay, so nothing is lost; the error is showing
+// confirmKey answers the y/n question.
+func (m *Model) confirmKey(k string) tea.Cmd {
+	c := m.confirm
+	switch k {
+	case "y", "Y":
+		m.confirm = nil
+		return c.yes(m)
+	case "n", "N":
+		m.confirm = nil
+		if c.no != nil {
+			return c.no(m)
 		}
-		return m, tea.Quit
-	case "n":
-		return m, tea.Quit
-	case "esc":
-		m.quitting = false
+		m.status = ""
+	case "esc", "ctrl+c":
+		m.confirm = nil
 		m.status = ""
 	}
-	return m, nil
+	return nil
 }
 
-// save writes the file and shows the result in the status bar.
-func (m Model) save() Model {
-	if err := editor.Save(m.filename, m.content); err != nil {
-		m.status = "Save failed: " + err.Error()
-		return m
+func (m *Model) ask(question string, yes, no func(m *Model) tea.Cmd) {
+	m.confirm = &confirm{question: question, yes: yes, no: no}
+}
+
+func (m *Model) promptKey(msg tea.KeyPressMsg) tea.Cmd {
+	p := m.prompt
+	switch msg.String() {
+	case "enter":
+		m.prompt = nil
+		return p.submit(m, strings.TrimSpace(p.input.String()))
+	case "esc", "ctrl+c":
+		m.prompt = nil
+		return nil
 	}
-	m.dirty = false
-	m.status = "Saved"
-	return m
+	p.input.key(msg)
+	return nil
 }
 
-// edited marks the file as changed and puts the cursor at (row, col).
-func (m Model) edited(row, col int) Model {
-	m.dirty = true
-	return m.moved(editor.Cursor{Row: row, Col: col})
+func (m *Model) askText(label, value string, submit func(m *Model, value string) tea.Cmd) {
+	m.prompt = &prompt{label: label, submit: submit}
+	m.prompt.input.set(value)
 }
 
-// moved puts the cursor at c after a sideways move or an edit. Its screen column
-// becomes the one Up and Down aim for.
-func (m Model) moved(c editor.Cursor) Model {
-	m.cursor = c
-	m.wantX = screenX(m.content.Line(c.Row), c.Col, m.method)
-	return m.scrollToCursor()
-}
+// --- after a change ---
 
-// movedTo goes to row (kept inside the file), as close as possible to the screen
-// column Up and Down aim for. Going through a short line and back keeps the column.
-func (m Model) movedTo(row int) Model {
-	row = max(0, min(row, m.content.LineCount()-1))
-	m.cursor = editor.Cursor{Row: row, Col: colAt(m.content.Line(row), m.wantX, m.method)}
-	return m.scrollToCursor()
-}
-
-// scrollToCursor scrolls just enough to keep the cursor on screen.
-func (m Model) scrollToCursor() Model {
-	rows := m.textRows()
-	m.top = max(0, min(m.top, m.content.LineCount()-rows))
-	if m.cursor.Row < m.top {
-		m.top = m.cursor.Row
+// edited is called after every edit: the cursor's column becomes the one Up and Down
+// aim for, the view follows the cursor, and the Find count is brought up to date.
+func (m *Model) edited() {
+	m.moved()
+	if m.find != nil {
+		m.countMatches()
 	}
-	if m.cursor.Row >= m.top+rows {
-		m.top = m.cursor.Row - rows + 1
-	}
+}
 
-	if w := m.textWidth(); w > 0 {
-		x := screenX(m.content.Line(m.cursor.Row), m.cursor.Col, m.method)
-		if x < m.left {
-			m.left = x
+// moved is called after a sideways move: the new column is the one Up and Down keep.
+func (m *Model) moved() {
+	t, d := m.cur(), m.doc()
+	_, seg := m.segOf(d.Cursor.Row, d.Cursor.Col)
+	t.wantX = m.ms.screenX(m.line(d.Cursor.Row), d.Cursor.Col) - seg.startX
+	m.scrollToCursor()
+}
+
+// --- saving and quitting ---
+
+// saveTab saves t and then runs then (if not nil). An Untitled file asks for a name
+// first; a file another program changed asks before overwriting.
+func (m *Model) saveTab(t *tab, then func(m *Model) tea.Cmd) tea.Cmd {
+	if t.doc.Path == "" {
+		m.askSaveAs(t, then)
+		return nil
+	}
+	err := t.doc.Save(false)
+	if errors.Is(err, editor.ErrChangedOnDisk) {
+		m.ask(t.doc.Name()+" was changed by another program. Overwrite it? y = overwrite, n/Esc = cancel",
+			func(m *Model) tea.Cmd {
+				if err := t.doc.Save(true); err != nil {
+					m.setError("Save failed: " + err.Error())
+					return nil
+				}
+				m.setInfo("Saved")
+				return runThen(m, then)
+			}, nil)
+		return nil
+	}
+	if err != nil {
+		m.setError("Save failed: " + err.Error())
+		return nil
+	}
+	m.setInfo("Saved")
+	return runThen(m, then)
+}
+
+func runThen(m *Model, then func(m *Model) tea.Cmd) tea.Cmd {
+	if then == nil {
+		return nil
+	}
+	return then(m)
+}
+
+// askSaveAs asks for a file name, then saves t there. An existing file is only
+// replaced after a yes.
+func (m *Model) askSaveAs(t *tab, then func(m *Model) tea.Cmd) {
+	start := t.doc.Path
+	if start == "" {
+		start = m.startDir + string(filepath.Separator)
+	}
+	m.askText("Save as:", start, func(m *Model, value string) tea.Cmd {
+		if value == "" {
+			return nil
 		}
-		if x >= m.left+w {
-			m.left = x - w + 1
+		path, err := filepath.Abs(value)
+		if err != nil {
+			m.setError(err.Error())
+			return nil
+		}
+		save := func(m *Model) tea.Cmd {
+			if err := t.doc.SaveAs(path, true); err != nil {
+				m.setError("Save failed: " + err.Error())
+				return nil
+			}
+			t.hl = newHighlighter(path, m.theme.Chroma, m.highlightOn(path)) // the language may have changed
+			m.setInfo("Saved as " + path)
+			m.refreshExplorer()
+			return runThen(m, then)
+		}
+		if _, err := os.Stat(path); err == nil && !samePath(path, t.doc.Path) {
+			m.ask(filepath.Base(path)+" already exists. Replace it? y = replace, n/Esc = cancel", save, nil)
+			return nil
+		}
+		return save(m)
+	})
+}
+
+// closeTab closes t, asking first if it has unsaved changes. Closing the last tab
+// leaves an empty Untitled one, like an editor with nothing open.
+func (m *Model) closeTab(t *tab) tea.Cmd {
+	remove := func(m *Model) tea.Cmd {
+		for i, x := range m.tabs {
+			if x == t {
+				m.tabs = append(m.tabs[:i], m.tabs[i+1:]...)
+				break
+			}
+		}
+		if len(m.tabs) == 0 {
+			m.newTab(editor.NewDocument("", nil, m.cfg.TabSize))
+		}
+		m.active = min(m.active, len(m.tabs)-1)
+		m.scrollToCursor()
+		return nil
+	}
+	if !t.doc.Dirty() {
+		return remove(m)
+	}
+	m.ask("Save changes to "+t.doc.Name()+"? y = save, n = don't save, Esc = cancel",
+		func(m *Model) tea.Cmd { return m.saveTab(t, remove) }, remove)
+	return nil
+}
+
+// quit leaves cmshell. With unsaved files it asks first; y saves every one of them.
+func (m *Model) quit() tea.Cmd {
+	var dirty []*tab
+	for _, t := range m.tabs {
+		if t.doc.Dirty() {
+			dirty = append(dirty, t)
 		}
 	}
-	return m
-}
-
-// textRows is how many lines of text fit: the status bar and the footer take 2 rows.
-func (m Model) textRows() int {
-	return max(1, m.height-2)
-}
-
-// gutter is the width of the line-number column: enough digits for the last line.
-func (m Model) gutter() int {
-	return max(3, len(strconv.Itoa(m.content.LineCount())))
-}
-
-// textWidth is how many columns are left for text after the line numbers and a space.
-func (m Model) textWidth() int {
-	return m.width - m.gutter() - 1
-}
-
-func (m Model) View() tea.View {
-	v := tea.NewView(m.screen())
-	v.AltScreen = true
-	if m.width > 0 && m.height > 0 && m.textWidth() > 0 {
-		// The real terminal cursor, placed where the cursor's letter is drawn.
-		x := m.gutter() + 1 + screenX(m.content.Line(m.cursor.Row), m.cursor.Col, m.method) - m.left
-		v.Cursor = tea.NewCursor(x, m.cursor.Row-m.top)
-		v.Cursor.Shape = tea.CursorBar
+	if len(dirty) == 0 {
+		return tea.Quit
 	}
-	return v
+	question := "Save changes to " + dirty[0].doc.Name() + "?"
+	if len(dirty) > 1 {
+		question = fmt.Sprintf("%d files have unsaved changes. Save all?", len(dirty))
+	}
+	m.ask(question+" y = save, n = don't save, Esc = cancel",
+		func(m *Model) tea.Cmd { return m.saveAll(dirty, func(*Model) tea.Cmd { return tea.Quit }) },
+		func(*Model) tea.Cmd { return tea.Quit })
+	return nil
 }
 
-// screen draws the visible lines, the status bar and the footer: exactly one row per
-// terminal row, each cut to the window width, so nothing wraps or scrolls away.
-func (m Model) screen() string {
-	// Nothing to draw until the first WindowSizeMsg tells us the window size.
-	if m.width == 0 || m.height == 0 {
-		return ""
+// saveAll saves each tab in turn, then runs then. If one save stops (an error, or the
+// user cancels a question), the rest wait, so nothing is lost.
+func (m *Model) saveAll(tabs []*tab, then func(m *Model) tea.Cmd) tea.Cmd {
+	if len(tabs) == 0 {
+		return runThen(m, then) // then is nil for "Save All" from the palette
 	}
-
-	gutter, textWidth := m.gutter(), m.textWidth()
-	rows := make([]string, 0, m.height)
-
-	// Render file content.
-	for i := m.top; i < m.top+m.textRows(); i++ {
-		if i >= m.content.LineCount() {
-			rows = append(rows, "") // below the last line
-			continue
-		}
-		lineNumber := lineNumberStyle.Render(fmt.Sprintf("%*d", gutter, i+1))
-		line := drawLine(m.content.Line(i), m.left, textWidth, m.method)
-		if i == m.cursor.Row {
-			line = activeLineStyle.Render(line)
-		}
-		rows = append(rows, lineNumber+" "+line)
-	}
-
-	// Status bar. While "Save changes?" is showing, only the question, so it is never cut off.
-	status := m.status
-	if !m.quitting {
-		name := m.filename
-		if m.dirty {
-			name += " ●"
-		}
-		status = fmt.Sprintf(
-			"%s | Lines: %d | Ln %d, Col %d | %s | %s",
-			name,
-			m.content.LineCount(),
-			m.cursor.Row+1,
-			m.cursor.Col+1,
-			m.indent.Label(),
-			endingName(m.content.LineEnding()),
-		)
-		if m.status != "" {
-			status += " | " + m.status
+	t := tabs[0]
+	for i, x := range m.tabs {
+		if x == t {
+			m.active = i // show the file being saved (its Save As question, its error)
 		}
 	}
-	// The padding takes 1 column on each side.
-	rows = append(rows, statusBarStyle.Render(drawLine(status, 0, m.width-2, m.method)))
-
-	// Footer.
-	footer := "Ctrl+S: Save   Ctrl+Q: Quit"
-	rows = append(rows, footerStyle.Render(drawLine(footer, 0, m.width-2, m.method)))
-
-	return strings.Join(rows, "\n")
+	return m.saveTab(t, func(m *Model) tea.Cmd { return m.saveAll(tabs[1:], then) })
 }
 
-// endingName is how the status bar names a line ending, like VS Code.
-func endingName(ending string) string {
-	if ending == "\r\n" {
-		return "CRLF"
+// --- clipboard ---
+
+// copyToClipboard keeps text for Paste and sends it to the system clipboard, both
+// directly and through the terminal (OSC 52), which also works over SSH. Line breaks
+// become the file's own, so other programs get what the file has.
+func (m *Model) copyToClipboard(text string, wholeLine bool) tea.Cmd {
+	m.clipText, m.clipLine = text, wholeLine
+	text = strings.ReplaceAll(text, "\n", m.buf().LineEnding())
+	_ = m.clip.Write(text) // without a system clipboard (Linux without xclip) OSC 52 still works
+	return tea.SetClipboard(text)
+}
+
+// pasteFromClipboard is Ctrl+V: the system clipboard, or our own copy if it's empty.
+// (Most terminals paste by themselves on Ctrl+V; that arrives as a PasteMsg.)
+func (m *Model) pasteFromClipboard() tea.Cmd {
+	text, err := m.clip.Read()
+	if err != nil || text == "" {
+		text = m.clipText
 	}
-	return "LF"
+	return m.pasteText(text)
+}
+
+// pasteText puts pasted text where the focus is.
+func (m *Model) pasteText(text string) tea.Cmd {
+	switch {
+	case m.confirm != nil:
+	case m.prompt != nil:
+		m.prompt.input.insert(text)
+	case m.picker != nil:
+		m.picker.filter.insert(text)
+		m.picker.refilter()
+	case m.find != nil:
+		m.find.input().insert(text)
+		m.findFromOrigin()
+	case m.focus == focusEditor:
+		d := m.doc()
+		if m.clipLine && editor.NormalizeBreaks(text) == m.clipText {
+			d.PasteLine(m.clipText) // a whole line copied with nothing selected goes above
+		} else {
+			d.Paste(text)
+		}
+		m.edited()
+	}
+	return nil
 }

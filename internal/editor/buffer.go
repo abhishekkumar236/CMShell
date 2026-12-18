@@ -1,34 +1,38 @@
 package editor
 
 import (
+	"io"
 	"slices"
 	"strings"
 	"unicode/utf8"
 )
 
+// Buffer holds the text of one file as a list of lines, without their line endings.
+//
+// The end of a file works like VS Code (Q2 B): a file that ends with a line break has
+// an empty last line. "a\nb\n" is the lines "a", "b", "", and joining them with "\n"
+// gives the file back. Nothing extra needs remembering.
 type Buffer struct {
-	lines        []string
-	linesEnding  string
-	finalNewLine bool
+	lines       []string
+	linesEnding string
+	changes     []Change // every edit since the Document last took them (for undo)
+}
+
+// Change is one edit: at At, the text Removed was replaced by Inserted. Lines in both
+// are joined with "\n". Undo puts Removed back in place of Inserted.
+type Change struct {
+	At       Pos
+	Removed  string
+	Inserted string
 }
 
 func NewBuffer(data []byte) *Buffer {
 	lines := strings.Split(string(data), "\n")
 
-	finalNewLine := len(data) > 0 && data[len(data)-1] == '\n'
-	if finalNewLine {
-		lines = lines[:len(lines)-1] // drop the empty text after the last "\n"
-	}
-
-	// Only lines that had a "\n" after them can end in "\r\n".
-	// The last line of a file without a final newline had nothing after it.
-	followed := len(lines)
-	if !finalNewLine {
-		followed--
-	}
-
+	// Every line except the last had a "\n" after it, so only those can end in "\r\n".
+	// A "\r" anywhere else (also at the very end of the file) is ordinary text.
 	crlf, lf := 0, 0
-	for i := range followed {
+	for i := range len(lines) - 1 {
 		if strings.HasSuffix(lines[i], "\r") {
 			lines[i] = strings.TrimSuffix(lines[i], "\r")
 			crlf++
@@ -43,16 +47,33 @@ func NewBuffer(data []byte) *Buffer {
 		ending = "\r\n"
 	}
 
-	return &Buffer{lines: lines, linesEnding: ending, finalNewLine: finalNewLine}
+	return &Buffer{lines: lines, linesEnding: ending}
 }
 
 // Bytes turns the lines back into file bytes.
 func (b *Buffer) Bytes() []byte {
-	text := strings.Join(b.lines, b.linesEnding)
-	if b.finalNewLine {
-		text += b.linesEnding
+	return []byte(strings.Join(b.lines, b.linesEnding))
+}
+
+// WriteTo writes the file bytes to w line by line, so saving a big file needs no
+// second copy of it in memory (limit L1). Give it a buffered writer.
+func (b *Buffer) WriteTo(w io.Writer) (int64, error) {
+	var total int64
+	for i, line := range b.lines {
+		if i > 0 {
+			n, err := io.WriteString(w, b.linesEnding)
+			total += int64(n)
+			if err != nil {
+				return total, err
+			}
+		}
+		n, err := io.WriteString(w, line)
+		total += int64(n)
+		if err != nil {
+			return total, err
+		}
 	}
-	return []byte(text)
+	return total, nil
 }
 
 // LineCount is the number of lines. An empty file has one empty line.
@@ -67,29 +88,92 @@ func (b *Buffer) LineEnding() string { return b.linesEnding }
 // LineLen is the number of characters (not bytes) in line i.
 func (b *Buffer) LineLen(i int) int { return utf8.RuneCountInString(b.lines[i]) }
 
-// Positions below are (row, col), both from 0. col counts characters, not bytes:
-// in "héllo" the "l" after é is col 2, although é takes 2 bytes.
+// End is the position after the last character of the file.
+func (b *Buffer) End() Pos {
+	last := len(b.lines) - 1
+	return Pos{last, b.LineLen(last)}
+}
+
+// Positions are (row, col), both from 0. col counts characters, not bytes: in "héllo"
+// the "l" after é is col 2, although é takes 2 bytes.
+
+// Text returns the text from `from` up to (not including) `to`, lines joined with "\n".
+//
+//	"ab" / "cd", Text((0,1), (1,1)) → "b\nc"
+func (b *Buffer) Text(from, to Pos) string {
+	first := b.lines[from.Row]
+	if from.Row == to.Row {
+		return first[byteOffset(first, from.Col):byteOffset(first, to.Col)]
+	}
+	last := b.lines[to.Row]
+	parts := make([]string, 0, to.Row-from.Row+1)
+	parts = append(parts, first[byteOffset(first, from.Col):])
+	parts = append(parts, b.lines[from.Row+1:to.Row]...)
+	parts = append(parts, last[:byteOffset(last, to.Col)])
+	return strings.Join(parts, "\n")
+}
+
+// Replace is the one edit all other edits are made of: it replaces the text from
+// `from` to `to` with text ("\n" in text starts a new line) and returns the position
+// just after the new text. Each call is recorded as a Change, which is how undo works.
+//
+//	"hello", Replace((0,1), (0,4), "EY") → "hEYo", returns (0, 3)
+//	"ab", Replace((0,1), (0,1), "x\ny") → "ax" / "yb", returns (1, 1)
+func (b *Buffer) Replace(from, to Pos, text string) Pos {
+	first, last := b.lines[from.Row], b.lines[to.Row]
+	// Each offset is found once: in a 20 MB line every walk costs milliseconds.
+	fromOff, toOff := byteOffset(first, from.Col), byteOffset(last, to.Col)
+	head, tail := first[:fromOff], last[toOff:]
+
+	removed := ""
+	if from.Row == to.Row {
+		removed = first[fromOff:toOff]
+	} else {
+		removed = b.Text(from, to)
+	}
+
+	parts := strings.Split(text, "\n")
+	parts[0] = head + parts[0]
+	parts[len(parts)-1] += tail
+	b.lines = slices.Replace(b.lines, from.Row, to.Row+1, parts...)
+
+	b.changes = append(b.changes, Change{At: from, Removed: removed, Inserted: text})
+	return endOf(from, text)
+}
+
+// takeChanges returns the changes recorded since the last call and starts a new list.
+func (b *Buffer) takeChanges() []Change {
+	c := b.changes
+	b.changes = nil
+	return c
+}
+
+// endOf is where text ends if it is inserted at `at`.
+//
+//	endOf((2,3), "ab") → (2,5);  endOf((2,3), "ab\ncde") → (3,3)
+func endOf(at Pos, text string) Pos {
+	breaks := strings.Count(text, "\n")
+	if breaks == 0 {
+		return Pos{at.Row, at.Col + utf8.RuneCountInString(text)}
+	}
+	return Pos{at.Row + breaks, utf8.RuneCountInString(text[strings.LastIndex(text, "\n")+1:])}
+}
 
 // Insert puts text at (row, col) and returns the position just after it.
 // text must not contain line breaks: Enter is SplitLine, a paste is InsertText.
 //
 //	"hllo", Insert(0, 1, "e") → "hello", cursor (0, 2)
 func (b *Buffer) Insert(row, col int, text string) (int, int) {
-	line := b.lines[row]
-	i := byteOffset(line, col)
-	b.lines[row] = line[:i] + text + line[i:]
-	return row, col + utf8.RuneCountInString(text)
+	p := b.Replace(Pos{row, col}, Pos{row, col}, text)
+	return p.Row, p.Col
 }
 
 // SplitLine breaks the line at (row, col), like a plain Enter, and returns the start of the new line.
 //
 //	"hello", SplitLine(0, 2) → "he" / "llo", cursor (1, 0)
 func (b *Buffer) SplitLine(row, col int) (int, int) {
-	line := b.lines[row]
-	i := byteOffset(line, col)
-	b.lines[row] = line[:i]
-	b.lines = slices.Insert(b.lines, row+1, line[i:])
-	return row + 1, 0
+	p := b.Replace(Pos{row, col}, Pos{row, col}, "\n")
+	return p.Row, p.Col
 }
 
 // InsertText inserts text that may contain line breaks ("\n", "\r\n" or a lone "\r",
@@ -98,15 +182,14 @@ func (b *Buffer) SplitLine(row, col int) (int, int) {
 //
 //	"ad", InsertText(0, 1, "b\r\nc") → "ab" / "cd", cursor (1, 1)
 func (b *Buffer) InsertText(row, col int, text string) (int, int) {
+	p := b.Replace(Pos{row, col}, Pos{row, col}, NormalizeBreaks(text))
+	return p.Row, p.Col
+}
+
+// NormalizeBreaks turns "\r\n" and a lone "\r" into "\n", the way pasted text is read.
+func NormalizeBreaks(text string) string {
 	text = strings.ReplaceAll(text, "\r\n", "\n")
-	text = strings.ReplaceAll(text, "\r", "\n")
-	for i, part := range strings.Split(text, "\n") {
-		if i > 0 {
-			row, col = b.SplitLine(row, col)
-		}
-		row, col = b.Insert(row, col, part)
-	}
-	return row, col
+	return strings.ReplaceAll(text, "\r", "\n")
 }
 
 // DeleteAt removes the character at (row, col), like the Delete key. At the end of a
@@ -115,15 +198,11 @@ func (b *Buffer) InsertText(row, col int, text string) (int, int) {
 //	"hello", DeleteAt(0, 1) → "hllo"
 //	"ab" / "cd", DeleteAt(0, 2) → "abcd"
 func (b *Buffer) DeleteAt(row, col int) (int, int) {
-	line := b.lines[row]
-	i := byteOffset(line, col)
 	switch {
-	case i < len(line):
-		_, size := utf8.DecodeRuneInString(line[i:])
-		b.lines[row] = line[:i] + line[i+size:]
+	case col < b.LineLen(row):
+		b.Replace(Pos{row, col}, Pos{row, col + 1}, "")
 	case row < len(b.lines)-1:
-		b.lines[row] = line + b.lines[row+1]
-		b.lines = slices.Delete(b.lines, row+1, row+2)
+		b.Replace(Pos{row, col}, Pos{row + 1, 0}, "")
 	}
 	// otherwise the cursor is at the end of the file: nothing to delete
 	return row, col

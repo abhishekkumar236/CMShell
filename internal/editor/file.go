@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"bufio"
 	"errors"
 	"fmt"
 	"os"
@@ -83,7 +84,11 @@ func Save(path string, b *Buffer) (err error) {
 		}
 	}()
 
-	if _, err = tmp.Write(b.Bytes()); err != nil {
+	w := bufio.NewWriterSize(tmp, 1<<20) // line by line through a 1 MB buffer
+	if _, err = b.WriteTo(w); err != nil {
+		return err
+	}
+	if err = w.Flush(); err != nil {
 		return err
 	}
 	if err = tmp.Sync(); err != nil { // the bytes must be on disk before the swap
