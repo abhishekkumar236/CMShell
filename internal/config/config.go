@@ -1,10 +1,10 @@
-// Package config reads cmshell's settings file: JSON, like VS Code's settings.json.
+// Package config reads lipik's settings file: JSON, like VS Code's settings.json.
 //
 // Where it lives (os.UserConfigDir):
 //
-//	Windows  %AppData%\cmshell\settings.json
-//	Linux    ~/.config/cmshell/settings.json
-//	macOS    ~/Library/Application Support/cmshell/settings.json
+//	Windows  %AppData%\lipik\settings.json
+//	Linux    ~/.config/lipik/settings.json
+//	macOS    ~/Library/Application Support/lipik/settings.json
 //
 // Example (every field is optional; missing ones keep their defaults):
 //
@@ -36,7 +36,7 @@ type Config struct {
 	Keys          map[string]string `json:"keys"`          // key → command, on top of the default shortcuts
 }
 
-// Default is what cmshell uses when there is no settings file.
+// Default is what lipik uses when there is no settings file.
 func Default() Config {
 	return Config{
 		TabSize:       4,
@@ -52,7 +52,7 @@ func Path() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, "cmshell", "settings.json"), nil
+	return filepath.Join(dir, "lipik", "settings.json"), nil
 }
 
 // Load reads the settings file at path. A missing file is not an error: it gives the

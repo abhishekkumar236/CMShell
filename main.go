@@ -1,10 +1,10 @@
-// cmshell is a terminal text editor with VS Code's shortcuts and no modes.
+// lipik is a terminal text editor with VS Code's shortcuts and no modes.
 //
-//	cmshell                  an empty Untitled file
-//	cmshell main.go a.yml    open files in tabs (a missing file opens empty: "New file")
-//	cmshell .                open a folder in the file explorer
-//	cmshell --version
-//	cmshell --config path    use another settings file
+//	lipik                  an empty Untitled file
+//	lipik main.go a.yml    open files in tabs (a missing file opens empty: "New file")
+//	lipik .                open a folder in the file explorer
+//	lipik --version
+//	lipik --config path    use another settings file
 package main
 
 import (
@@ -15,8 +15,8 @@ import (
 	"runtime/debug"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/abhishekkumar236/cmshell/internal/config"
-	"github.com/abhishekkumar236/cmshell/internal/terminal"
+	"github.com/abhishekkumar236/lipik/internal/config"
+	"github.com/abhishekkumar236/lipik/internal/terminal"
 )
 
 // version is set when a release is built:
@@ -28,18 +28,18 @@ func main() {
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	configPath := flag.String("config", "", "settings file to use instead of the usual one")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "Usage: cmshell [--config settings.json] [file ... | folder]")
+		fmt.Fprintln(os.Stderr, "Usage: lipik [--config settings.json] [file ... | folder]")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
 
 	if *showVersion {
-		fmt.Println("cmshell", currentVersion())
+		fmt.Println("lipik", currentVersion())
 		return
 	}
 
 	if err := run(*configPath, flag.Args()); err != nil {
-		fmt.Fprintln(os.Stderr, "cmshell:", err)
+		fmt.Fprintln(os.Stderr, "lipik:", err)
 		os.Exit(1)
 	}
 }

@@ -1,22 +1,23 @@
 # Builds the release files when a version tag (v0.1.0) is pushed: see .github/workflows/release.yml.
 # Try it locally without publishing: goreleaser release --snapshot --clean   (files land in dist/)
 version: 2
+project_name: lipik
 
 builds:
   - main: .
-    binary: cmshell
+    binary: lipik
     env:
       - CGO_ENABLED=0 # a plain Go binary: runs on any machine of that OS, nothing else to install
     goos: [windows, linux, darwin]
     goarch: [amd64, arm64]
     flags: [-trimpath]
     ldflags:
-      - -s -w -X main.version=v{{.Version}} # `cmshell --version` prints the tag
+      - -s -w -X main.version=v{{.Version}} # `lipik --version` prints the tag
 
 archives:
-  # No version in the name, so ".../releases/latest/download/cmshell_windows_amd64.zip" always
+  # No version in the name, so ".../releases/latest/download/lipik_windows_amd64.zip" always
   # points at the newest release. The install scripts rely on these names.
-  - name_template: "cmshell_{{ .Os }}_{{ .Arch }}"
+  - name_template: "lipik_{{ .Os }}_{{ .Arch }}"
     formats: [tar.gz]
     format_overrides:
       - goos: windows

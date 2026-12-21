@@ -143,7 +143,7 @@ func (m *Model) refreshExplorer() {
 }
 
 // toggleSidebar is Ctrl+B: show and focus the explorer; again, hide it. Without a
-// folder yet, it opens the folder cmshell started in.
+// folder yet, it opens the folder lipik started in.
 func (m *Model) toggleSidebar() tea.Cmd {
 	switch {
 	case m.explorer == nil:

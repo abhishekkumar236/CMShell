@@ -3,7 +3,7 @@ package terminal
 import (
 	"strconv"
 
-	"github.com/abhishekkumar236/cmshell/internal/editor"
+	"github.com/abhishekkumar236/lipik/internal/editor"
 )
 
 // The screen, top to bottom: the tab bar, the text rows, the status bar, and the bottom

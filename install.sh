@@ -1,31 +1,31 @@
 #!/bin/sh
-# Installs cmshell on Linux and macOS:
+# Installs lipik on Linux and macOS:
 #
-#   curl -fsSL https://raw.githubusercontent.com/abhishekkumar236/CMShell/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/abhishekkumar236/lipik/main/install.sh | sh
 #
-# Downloads the latest release, checks its checksum and puts cmshell in ~/.local/bin.
+# Downloads the latest release, checks its checksum and puts lipik in ~/.local/bin.
 # Run it again to update. Needs no root.
 set -eu
 
-release="https://github.com/abhishekkumar236/CMShell/releases/latest/download"
+release="https://github.com/abhishekkumar236/lipik/releases/latest/download"
 dir="$HOME/.local/bin"
 
 fail() {
-	echo "cmshell install: $1" >&2
+	echo "lipik install: $1" >&2
 	exit 1
 }
 
 case "$(uname -s)" in
 Linux) os=linux ;;
 Darwin) os=darwin ;;
-*) fail "no build for $(uname -s). See https://github.com/abhishekkumar236/CMShell#install" ;;
+*) fail "no build for $(uname -s). See https://github.com/abhishekkumar236/lipik#install" ;;
 esac
 case "$(uname -m)" in
 x86_64 | amd64) arch=amd64 ;;
 aarch64 | arm64) arch=arm64 ;;
-*) fail "no build for a $(uname -m) processor. See https://github.com/abhishekkumar236/CMShell#install" ;;
+*) fail "no build for a $(uname -m) processor. See https://github.com/abhishekkumar236/lipik#install" ;;
 esac
-file="cmshell_${os}_${arch}.tar.gz"
+file="lipik_${os}_${arch}.tar.gz"
 
 # download URL FILE, with curl or wget, whichever the system has.
 download() {
@@ -34,7 +34,7 @@ download() {
 	elif command -v wget >/dev/null 2>&1; then
 		wget -qO "$2" "$1" || fail "could not download $1"
 	else
-		fail "needs curl or wget to download cmshell"
+		fail "needs curl or wget to download lipik"
 	fi
 }
 
@@ -54,18 +54,18 @@ else
 fi
 [ -n "$want" ] && [ "$want" = "$got" ] || fail "the download of $file does not match its checksum. Nothing was installed."
 
-tar -xzf "$tmp/$file" -C "$tmp" cmshell
+tar -xzf "$tmp/$file" -C "$tmp" lipik
 mkdir -p "$dir"
-# Copy next to the old one, then rename: replacing works even while cmshell is running.
-cp "$tmp/cmshell" "$dir/.cmshell.new"
-chmod 755 "$dir/.cmshell.new"
-mv -f "$dir/.cmshell.new" "$dir/cmshell"
+# Copy next to the old one, then rename: replacing works even while lipik is running.
+cp "$tmp/lipik" "$dir/.lipik.new"
+chmod 755 "$dir/.lipik.new"
+mv -f "$dir/.lipik.new" "$dir/lipik"
 
 echo
-echo "Installed: $("$dir/cmshell" --version)"
+echo "Installed: $("$dir/lipik" --version)"
 case ":$PATH:" in
 *":$dir:"*)
-	echo "Try it:    cmshell notes.txt"
+	echo "Try it:    lipik notes.txt"
 	;;
 *)
 	case "${SHELL:-}" in
@@ -77,6 +77,6 @@ case ":$PATH:" in
 	echo
 	echo "  echo 'export PATH=\"\$HOME/.local/bin:\$PATH\"' >> $rc"
 	echo
-	echo "then open a new terminal and run: cmshell notes.txt"
+	echo "then open a new terminal and run: lipik notes.txt"
 	;;
 esac

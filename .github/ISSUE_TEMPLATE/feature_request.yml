@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest something cmshell should do.
+description: Suggest something lipik should do.
 labels: [enhancement]
 body:
   - type: textarea
@@ -12,7 +12,7 @@ body:
   - type: textarea
     id: idea
     attributes:
-      label: How could cmshell help?
+      label: How could lipik help?
       description: If another editor already does this well, say which one and how.
   - type: checkboxes
     id: help

@@ -9,8 +9,8 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/abhishekkumar236/cmshell/internal/config"
-	"github.com/abhishekkumar236/cmshell/internal/editor"
+	"github.com/abhishekkumar236/lipik/internal/config"
+	"github.com/abhishekkumar236/lipik/internal/editor"
 	"github.com/atotto/clipboard"
 	"github.com/charmbracelet/x/ansi"
 )
@@ -45,7 +45,7 @@ type Model struct {
 	clipText  string // the last text we copied
 	clipLine  bool   // ...and whether it was a whole line (copied with nothing selected)
 	searchID  int    // the newest folder search; older results are ignored
-	startDir  string // the folder cmshell was started in
+	startDir  string // the folder lipik was started in
 	status    string
 	statusErr bool // the status message is an error (shown in the error colour)
 
@@ -165,7 +165,7 @@ func (m *Model) openPath(path string) (isNew bool, err error) {
 	if err != nil {
 		return false, err
 	}
-	// A single untouched Untitled tab (how cmshell starts without a file) is replaced.
+	// A single untouched Untitled tab (how lipik starts without a file) is replaced.
 	if len(m.tabs) == 1 && m.tabs[0].doc.Path == "" && !m.tabs[0].doc.Dirty() {
 		m.tabs = nil
 	}
@@ -419,7 +419,7 @@ func (m *Model) closeTab(t *tab) tea.Cmd {
 	return nil
 }
 
-// quit leaves cmshell. With unsaved files it asks first; y saves every one of them.
+// quit leaves lipik. With unsaved files it asks first; y saves every one of them.
 func (m *Model) quit() tea.Cmd {
 	var dirty []*tab
 	for _, t := range m.tabs {

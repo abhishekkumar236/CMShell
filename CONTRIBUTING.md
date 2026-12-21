@@ -1,14 +1,14 @@
-# Contributing to cmshell
+# Contributing to lipik
 
-Thanks for taking the time to help. cmshell is a small project, so every bug report, idea and pull request makes a
+Thanks for taking the time to help. lipik is a small project, so every bug report, idea and pull request makes a
 visible difference.
 
 ## Reporting a bug
 
-Open an [issue](https://github.com/abhishekkumar236/CMShell/issues/new/choose) and include:
+Open an [issue](https://github.com/abhishekkumar236/lipik/issues/new/choose) and include:
 
 - your operating system and terminal (for example "Windows 11, Windows Terminal" or "Ubuntu 24.04, kitty"),
-- the output of `cmshell --version`,
+- the output of `lipik --version`,
 - the steps that cause the problem, and what you expected to happen instead.
 
 Keyboard problems often depend on the terminal, so the terminal name helps more than anything else. If a file
@@ -24,10 +24,10 @@ building something that doesn't fit, and lets someone point you at the right par
 You need [Go](https://go.dev/dl/) 1.27 or later and Git.
 
 ```bash
-git clone https://github.com/abhishekkumar236/CMShell.git
-cd CMShell
-go build -o cmshell .
-./cmshell README.md
+git clone https://github.com/abhishekkumar236/lipik.git
+cd lipik
+go build -o lipik .
+./lipik README.md
 ```
 
 ## How the code is laid out
@@ -71,7 +71,7 @@ go test -run xxx -bench . -benchmem ./internal/...
 ```
 
 To run the tests on Linux from Windows or macOS, use Docker. The tests must run as a normal user, because root can
-write to read-only files and one test checks that cmshell reports that error:
+write to read-only files and one test checks that lipik reports that error:
 
 ```bash
 docker run --rm -u 1000 -e HOME=/tmp -v "$PWD:/src:ro" -w /src golang:1.27-alpine go test ./...
@@ -92,7 +92,7 @@ changes, and will merge it once the checks pass.
 ## Releasing (maintainers)
 
 A release is made by pushing a version tag. The [Release workflow](.github/workflows/release.yml) then runs the
-tests, builds cmshell for Windows, Linux and macOS with [GoReleaser](https://goreleaser.com), and publishes the files
+tests, builds lipik for Windows, Linux and macOS with [GoReleaser](https://goreleaser.com), and publishes the files
 and `checksums.txt` on the GitHub release page. The install scripts always fetch the latest release.
 
 ```bash

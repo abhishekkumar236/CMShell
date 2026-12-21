@@ -11,8 +11,8 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/abhishekkumar236/cmshell/internal/config"
-	"github.com/abhishekkumar236/cmshell/internal/editor"
+	"github.com/abhishekkumar236/lipik/internal/config"
+	"github.com/abhishekkumar236/lipik/internal/editor"
 )
 
 // command is one thing the editor can do. Every shortcut points to a command by id, so
@@ -280,7 +280,7 @@ func (m *Model) openAndShow(path string) {
 	m.scrollToCursor()
 }
 
-// folderOfCurrent is the folder of the current file, or where cmshell started.
+// folderOfCurrent is the folder of the current file, or where lipik started.
 func (m *Model) folderOfCurrent() string {
 	if p := m.doc().Path; p != "" {
 		return filepath.Dir(p)
@@ -334,6 +334,6 @@ func (m *Model) openSettings() tea.Cmd {
 		m.doc().MoveTo(editor.Pos{}, false)
 	}
 	m.edited()
-	m.setInfo("Settings apply the next time cmshell starts")
+	m.setInfo("Settings apply the next time lipik starts")
 	return nil
 }

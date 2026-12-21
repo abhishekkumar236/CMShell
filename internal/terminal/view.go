@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/abhishekkumar236/cmshell/internal/editor"
+	"github.com/abhishekkumar236/lipik/internal/editor"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -14,7 +14,7 @@ func (m *Model) View() tea.View {
 	content, cursor := m.draw()
 	v := tea.NewView(content)
 	v.AltScreen = true
-	v.WindowTitle = m.doc().Name() + " - cmshell"
+	v.WindowTitle = m.doc().Name() + " - lipik"
 	if cursor != nil {
 		v.Cursor = tea.NewCursor(cursor.x, cursor.y)
 		v.Cursor.Shape = tea.CursorBar

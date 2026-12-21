@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/abhishekkumar236/cmshell/internal/editor"
+	"github.com/abhishekkumar236/lipik/internal/editor"
 )
 
 // pickItem is one line in a picker list.
@@ -128,7 +128,7 @@ const (
 )
 
 // askSearchFolder asks for the text, then searches every file in the explorer's folder
-// (or the folder cmshell started in).
+// (or the folder lipik started in).
 func (m *Model) askSearchFolder() tea.Cmd {
 	root := m.startDir
 	if m.explorer != nil {

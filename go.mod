@@ -1,4 +1,4 @@
-module github.com/abhishekkumar236/cmshell
+module github.com/abhishekkumar236/lipik
 
 go 1.27.4
 

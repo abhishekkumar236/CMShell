@@ -1,14 +1,18 @@
 <div align="center">
 
-# cmshell
+<img src="assets/icon.svg" alt="lipik icon: a pen nib whose slit is a text cursor" width="112">
+
+# lipik
 
 A small terminal text editor that uses the shortcuts you already know from VS Code.
 
-[![CI](https://github.com/abhishekkumar236/CMShell/actions/workflows/ci.yml/badge.svg)](https://github.com/abhishekkumar236/CMShell/actions/workflows/ci.yml)
-[![Go version](https://img.shields.io/github/go-mod/go-version/abhishekkumar236/CMShell)](go.mod)
+<sub>लिपिक (lipik) is Hindi for "scribe".</sub>
+
+[![CI](https://github.com/abhishekkumar236/lipik/actions/workflows/ci.yml/badge.svg)](https://github.com/abhishekkumar236/lipik/actions/workflows/ci.yml)
+[![Go version](https://img.shields.io/github/go-mod/go-version/abhishekkumar236/lipik)](go.mod)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-![cmshell demo: opening a folder, editing Go with smart indentation, saving, finding text, searching the whole folder from the command palette and opening files from the explorer](assets/demo.gif)
+![lipik demo: opening a folder, editing Go with smart indentation, saving, finding text, searching the whole folder from the command palette and opening files from the explorer](assets/demo.gif)
 
 </div>
 
@@ -18,10 +22,10 @@ You are in a terminal and need to change one line in a config file. You type `vi
 modes and how to quit. You type `nano`, and you are reading the shortcut bar at the bottom to find out how to save.
 
 I wanted an editor where Ctrl+S saves, Ctrl+Z undoes, Ctrl+F finds and Ctrl+C copies, so I could open a file, fix it
-and get back to work. cmshell is that editor. It is one binary with no setup, and if you can use a text box in a
+and get back to work. lipik is that editor. It is one binary with no setup, and if you can use a text box in a
 browser you can use it.
 
-Vim and Nano are good editors with a lot of history behind them. cmshell is for the people (me included) who never
+Vim and Nano are good editors with a lot of history behind them. lipik is for the people (me included) who never
 wanted to learn an editor just to edit a file.
 
 ## What it does
@@ -44,15 +48,15 @@ wanted to learn an editor just to edit a file.
 - Measures Hindi, emoji and other wide characters the way your terminal draws them, so the cursor stays where you see it.
 - Warns you before it overwrites a file another program changed, and before you quit with unsaved work.
 
-![The command palette filtered to "save", showing Save, Save As and Save All with their shortcuts](assets/command-palette.png)
+![The command palette open over a Go file, listing commands such as Save, Open File and Undo with their shortcuts](assets/command-palette.png)
 
 ## How it compares
 
-[micro](https://github.com/micro-editor/micro) is the closest editor to cmshell: also written in Go, also without
-modes, and also using Ctrl+S, Ctrl+C and Ctrl+Z. It is mature and does a lot more than cmshell today. The difference
+[micro](https://github.com/micro-editor/micro) is the closest editor to lipik: also written in Go, also without
+modes, and also using Ctrl+S, Ctrl+C and Ctrl+Z. It is mature and does a lot more than lipik today. The difference
 is what you get out of the box.
 
-| | cmshell | micro |
+| | lipik | micro |
 | --- | --- | --- |
 | Shortcuts | VS Code's, including `Ctrl+G` go to line, `Ctrl+PgDn` next tab, `Ctrl+Shift+F` search the folder, `F1` command palette | Common ones plus its own: `Ctrl+L` go to line, `Alt+.` next tab, `Ctrl+N` next match, `Ctrl+E` command prompt |
 | File explorer | Built in (`Ctrl+B`) | Needs a plugin |
@@ -66,7 +70,7 @@ is what you get out of the box.
 | Syntax colours | Hundreds of languages ([Chroma](https://github.com/alecthomas/chroma)) | Over 130 languages |
 
 If you want splits, mouse support or plugins, micro is the better choice today. If you live in VS Code and want the
-same keys, a file explorer and folder search in your terminal without setting anything up, try cmshell.
+same keys, a file explorer and folder search in your terminal without setting anything up, try lipik.
 
 Microsoft's [Edit](https://github.com/microsoft/edit) also uses VS Code-like keys. It is modelled on the old MS-DOS
 Editor and aims at people who rarely use a terminal.
@@ -82,38 +86,38 @@ You don't need Go or anything else installed. Paste one line into a terminal.
 Windows (PowerShell):
 
 ```powershell
-irm https://raw.githubusercontent.com/abhishekkumar236/CMShell/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/abhishekkumar236/lipik/main/install.ps1 | iex
 ```
 
 Linux and macOS:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/abhishekkumar236/CMShell/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/abhishekkumar236/lipik/main/install.sh | sh
 ```
 
 The script downloads the latest release for your system, checks it against the release's checksums and puts
-`cmshell` on your PATH (`%LOCALAPPDATA%\Programs\cmshell` on Windows, `~/.local/bin` on Linux and macOS). It needs
+`lipik` on your PATH (`%LOCALAPPDATA%\Programs\lipik` on Windows, `~/.local/bin` on Linux and macOS). It needs
 no administrator rights. Run the same line again to update. Then open any file:
 
 ```bash
-cmshell config.ts
+lipik config.ts
 ```
 
 ### Download it yourself
 
-Every [release](https://github.com/abhishekkumar236/CMShell/releases/latest) has a file for each system:
+Every [release](https://github.com/abhishekkumar236/lipik/releases/latest) has a file for each system:
 
 | System | File |
 | --- | --- |
-| Windows (most PCs) | `cmshell_windows_amd64.zip` |
-| Windows on ARM | `cmshell_windows_arm64.zip` |
-| Linux | `cmshell_linux_amd64.tar.gz` or `cmshell_linux_arm64.tar.gz` |
-| macOS, Apple Silicon (M1 and later) | `cmshell_darwin_arm64.tar.gz` |
-| macOS, Intel | `cmshell_darwin_amd64.tar.gz` |
+| Windows (most PCs) | `lipik_windows_amd64.zip` |
+| Windows on ARM | `lipik_windows_arm64.zip` |
+| Linux | `lipik_linux_amd64.tar.gz` or `lipik_linux_arm64.tar.gz` |
+| macOS, Apple Silicon (M1 and later) | `lipik_darwin_arm64.tar.gz` |
+| macOS, Intel | `lipik_darwin_amd64.tar.gz` |
 
-Unzip it and run `cmshell` from that folder, or move it to a folder on your PATH. The binaries are not signed yet, so
+Unzip it and run `lipik` from that folder, or move it to a folder on your PATH. The binaries are not signed yet, so
 Windows SmartScreen or macOS Gatekeeper may warn the first time you open a file downloaded with a browser. On macOS,
-`xattr -d com.apple.quarantine cmshell` clears that warning. The install scripts download without a browser, which
+`xattr -d com.apple.quarantine lipik` clears that warning. The install scripts download without a browser, which
 avoids that check.
 
 ### With Go
@@ -121,31 +125,31 @@ avoids that check.
 If you have [Go](https://go.dev/dl/) 1.27 or later:
 
 ```bash
-go install github.com/abhishekkumar236/cmshell@latest
+go install github.com/abhishekkumar236/lipik@latest
 ```
 
 Or build from source:
 
 ```bash
-git clone https://github.com/abhishekkumar236/CMShell.git
-cd CMShell
-go build -o cmshell .
+git clone https://github.com/abhishekkumar236/lipik.git
+cd lipik
+go build -o lipik .
 ```
 
 ### Uninstall
 
-Delete `cmshell.exe` from `%LOCALAPPDATA%\Programs\cmshell` (Windows) or `cmshell` from `~/.local/bin` (Linux and
+Delete `lipik.exe` from `%LOCALAPPDATA%\Programs\lipik` (Windows) or `lipik` from `~/.local/bin` (Linux and
 macOS). On Windows, also remove that folder from your user PATH in "Edit environment variables for your account".
 
 ## Usage
 
 ```bash
-cmshell                       # start with an empty Untitled file
-cmshell notes.txt             # open a file (a name that doesn't exist yet opens empty)
-cmshell main.go config.yml    # open several files in tabs
-cmshell .                     # open the current folder in the file explorer
-cmshell --config my.json      # use a different settings file
-cmshell --version
+lipik                       # start with an empty Untitled file
+lipik notes.txt             # open a file (a name that doesn't exist yet opens empty)
+lipik main.go config.yml    # open several files in tabs
+lipik .                     # open the current folder in the file explorer
+lipik --config my.json      # use a different settings file
+lipik --version
 ```
 
 Nothing is written to disk until you press Ctrl+S.
@@ -184,11 +188,11 @@ Press `F1` and choose "Open Settings". The file lives at:
 
 | System | Path |
 | --- | --- |
-| Windows | `%AppData%\cmshell\settings.json` |
-| Linux | `~/.config/cmshell/settings.json` |
-| macOS | `~/Library/Application Support/cmshell/settings.json` |
+| Windows | `%AppData%\lipik\settings.json` |
+| Linux | `~/.config/lipik/settings.json` |
+| macOS | `~/Library/Application Support/lipik/settings.json` |
 
-Every field is optional, and changes apply the next time cmshell starts.
+Every field is optional, and changes apply the next time lipik starts.
 
 ```json
 {
@@ -202,18 +206,18 @@ Every field is optional, and changes apply the next time cmshell starts.
 ```
 
 `keys` maps a key to a command id, and `"none"` switches a key off. The command ids are listed in
-[internal/terminal/commands.go](internal/terminal/commands.go). If the file has a mistake, cmshell starts with the
+[internal/terminal/commands.go](internal/terminal/commands.go). If the file has a mistake, lipik starts with the
 defaults and shows the problem in the status bar.
 
 ## Platforms
 
 Each release has builds for Windows, Linux and macOS, on both x86-64 and ARM64. The tests run on Windows 11 and
 Linux, and the Linux ARM64 build has been run under emulation. Nobody has tried the macOS builds yet. If you use a
-Mac, please [open an issue](https://github.com/abhishekkumar236/CMShell/issues) and say how it went.
+Mac, please [open an issue](https://github.com/abhishekkumar236/lipik/issues) and say how it went.
 
 ## Project status
 
-cmshell is young, so expect rough edges. The editing engine has a test suite of more
+lipik is young, so expect rough edges. The editing engine has a test suite of more
 than 350 tests that run on Windows and Linux, including checks that undo restores every edit exactly.
 
 On the roadmap:
@@ -230,7 +234,7 @@ shortcuts everyone already knows.
 Bug reports, ideas and pull requests are all welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how the code is
 laid out, how to run the tests and what a good pull request looks like.
 
-If cmshell is useful to you, a star on GitHub helps other people find it.
+If lipik is useful to you, a star on GitHub helps other people find it.
 
 ## Built with
 
@@ -242,7 +246,7 @@ If cmshell is useful to you, a star on GitHub helps other people find it.
 
 ## License
 
-cmshell is released under the [MIT License](LICENSE).
+lipik is released under the [MIT License](LICENSE).
 
 ---
 

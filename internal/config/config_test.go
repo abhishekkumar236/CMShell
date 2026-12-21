@@ -68,12 +68,12 @@ func TestBrokenFilesAreReported(t *testing.T) {
 	}
 }
 
-func TestPathEndsInCmshellSettings(t *testing.T) {
+func TestPathEndsInLipikSettings(t *testing.T) {
 	p, err := Path()
 	if err != nil {
 		t.Skip("no config folder on this system:", err)
 	}
-	if !strings.HasSuffix(p, filepath.Join("cmshell", "settings.json")) {
+	if !strings.HasSuffix(p, filepath.Join("lipik", "settings.json")) {
 		t.Errorf("path %q", p)
 	}
 }

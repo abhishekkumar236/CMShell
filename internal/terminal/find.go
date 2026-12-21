@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/abhishekkumar236/cmshell/internal/editor"
+	"github.com/abhishekkumar236/lipik/internal/editor"
 )
 
 // openFind opens the Find bar (Ctrl+F), or Find and Replace (Ctrl+H). Selected text on

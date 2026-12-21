@@ -10,7 +10,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/abhishekkumar236/cmshell/internal/config"
+	"github.com/abhishekkumar236/lipik/internal/config"
 )
 
 // The whole program on the bytes a real terminal sends, not on ready-made key messages:

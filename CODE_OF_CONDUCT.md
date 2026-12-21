@@ -1,6 +1,6 @@
 # Code of conduct
 
-cmshell should be a friendly place to ask questions and learn, whether this is your first pull request or your
+lipik should be a friendly place to ask questions and learn, whether this is your first pull request or your
 hundredth.
 
 ## What we expect

@@ -14,7 +14,7 @@ body:
     attributes:
       label: Steps to reproduce
       placeholder: |
-        1. Run `cmshell notes.txt`
+        1. Run `lipik notes.txt`
         2. Press Ctrl+F and type ...
         3. ...
     validations:
@@ -22,8 +22,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: cmshell version
-      description: The output of `cmshell --version`.
+      label: lipik version
+      description: The output of `lipik --version`.
     validations:
       required: true
   - type: input

@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/abhishekkumar236/cmshell/internal/config"
-	"github.com/abhishekkumar236/cmshell/internal/editor"
+	"github.com/abhishekkumar236/lipik/internal/config"
+	"github.com/abhishekkumar236/lipik/internal/editor"
 	"github.com/charmbracelet/x/ansi"
 )
 

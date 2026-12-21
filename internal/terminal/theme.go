@@ -16,7 +16,7 @@ type Theme struct {
 	Chroma                            string // syntax colour style (Chroma's name)
 }
 
-// themes are the two built in. "dark" keeps the colours cmshell started with.
+// themes are the two built in. "dark" keeps the colours lipik started with.
 var themes = map[string]Theme{
 	"dark": {
 		Text:             "#cdd6f4",
